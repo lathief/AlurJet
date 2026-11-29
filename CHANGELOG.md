@@ -4,6 +4,13 @@
 
 Entri ini mencatat perubahan dokumen dan kontrak rancangan yang tersedia di folder ini. Status rilis runtime menunggu implementasi dan verifikasi.
 
+### 2026-11-26 — Penyesuaian dari review lanjutan (backend, principal, DevOps)
+
+- Mencatat [ADR-007](docs/ai/decisions.md): PK `BIGINT` dengan `public_id`, status tersimpan `pending` tunggal (`retry_scheduled` menjadi status turunan), dan kuota lunak. ADR-004 digantikan.
+- Menambahkan bagian "Penyesuaian dari review lanjutan" di [review multi-peran](docs/ai/review-multi-peran.md): 16 perubahan rencana, daftar yang dihapus, dan keputusan yang belum diambil. Task 1, 3, 4, 5, 8, 17, 19, 20, dan 23 disesuaikan.
+- Menambahkan batasan fencing token, jendela dedup, dan perkiraan kebutuhan data. Memetakan kartu ALJ ke Task dan menetapkan ROADMAP.md sebagai sumber kebenaran rencana.
+- Desain, skema (`database.md`), kontrak API, dan kode belum diubah. Penyelarasannya adalah Task 1.
+
 ### 2026-11-26 — Review multi-peran dan peta rilis sampai v1.0
 
 - Mencatat review multi-peran dan peta rilis sampai v1.0 di [review multi-peran](docs/ai/review-multi-peran.md), dengan ringkasan di [ROADMAP.md](ROADMAP.md#peta-rilis-sampai-v10).

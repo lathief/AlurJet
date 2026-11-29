@@ -4,6 +4,24 @@
 
 Ambil satu kartu pada satu waktu. Cocokkan implementasi dengan [desain sistem](../../SYSTEM_DESIGN.md) dan [matriks verifikasi](verification.md). Catat hasil serta tugas berikutnya di [worklog](worklog.md) dan perbarui kolom status di bawah.
 
+## Sumber kebenaran dan pemetaan
+
+[ROADMAP.md](../../ROADMAP.md) adalah sumber kebenaran urutan dan status milestone. Rincian 25 task ada di [review multi-peran](review-multi-peran.md#rencana-25-task). Kartu ALJ di bawah dipetakan ke Task agar penomoran tidak menyimpang.
+
+| Kartu | Task | Catatan |
+|---|---|---|
+| ALJ-00 | 1 dan 2 | ALJ-00 selesai. Task 1 dan 2 menyelaraskan desain dengan keputusan terbaru dan menulis README dua bahasa |
+| ALJ-01 | 3 | Fondasi, CI, `/healthz`, `/metrics` |
+| ALJ-02 | 4 | Migrasi, Compose, mock receiver |
+| ALJ-03 | 5 | Parser DSL dan engine |
+| ALJ-04 | 6 | Manajemen flow |
+| ALJ-05 | 7 | Ingest webhook |
+| ALJ-06 | 8 dan 9 | Konektor dasar di Task 8, pengerasan jaringan di Task 9 |
+| ALJ-07 | 8 | Worker dan claim pada alur tipis |
+| ALJ-08 | 10 | Recovery. Task 10 juga memuat replay dan retensi |
+
+Isi kartu di bawah masih memakai istilah lama (`retry_scheduled` sebagai status tersimpan, kuota dengan lock row flow, banyak step `transform`). [ADR-007](decisions.md) dan Task 1 menyelaraskannya. Jika kartu bertentangan dengan ADR-007, ADR yang berlaku.
+
 ## Status kartu
 
 | Kartu | Milestone | Judul | Status |

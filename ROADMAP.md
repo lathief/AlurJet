@@ -19,7 +19,7 @@ Estimasi ini belum divalidasi. Tinjau ulang setelah ALJ-02 selesai dengan kecepa
 
 ## Peta rilis sampai v1.0
 
-> **Rencana, bukan status selesai.** Peta ini berasal dari [review multi-peran](docs/ai/review-multi-peran.md), yang juga memuat rencana 25 task dan alasan tiap keputusan. Milestone M0 sampai M4 di bawah adalah isi rilis v0.1.0. Perubahan desain dan skema yang diusulkan belum diterapkan.
+> **Rencana, bukan status selesai.** Peta ini berasal dari [review multi-peran](docs/ai/review-multi-peran.md), yang juga memuat rencana 25 task dan alasan tiap keputusan. Milestone M0 sampai M4 di bawah adalah isi rilis v0.1.0. Perubahan desain dan skema yang diusulkan belum diterapkan. Dokumen ini adalah sumber kebenaran urutan dan status. Rincian task ada di review multi-peran, dan kartu ALJ dipetakan ke Task di [implementation-plan.md](docs/ai/implementation-plan.md#sumber-kebenaran-dan-pemetaan). Penyesuaian dari review lanjutan (status `pending` tunggal, satu `validate` dan satu `transform`, OpenAPI saja) tercatat di [ADR-007](docs/ai/decisions.md) dan belum tercermin pada daftar milestone di bawah.
 
 | Rilis | Tema | Kriteria selesai |
 |---|---|---|

@@ -68,6 +68,45 @@ Saat review, repository berisi dokumen dan belum ada kode. Satu-satunya hal yang
 | Saat membangun | Uji invarian dengan injeksi kegagalan | Sedang | v1.0 |
 | Setelah jalan | Tabel failure mode, model ancaman, dashboard dan alert, SLO | Kecil sampai sedang | v0.3 dan v1.0 |
 
+## Penyesuaian dari review lanjutan
+
+Review lanjutan dari sudut senior backend, principal engineer, dan DevOps (2026-11-26). Semuanya analisis rancangan. Belum diukur dan **belum diterapkan** pada desain, skema, atau kode. Penerapan mengikuti kolom "Task". Keputusan skema dicatat di [ADR-007](decisions.md).
+
+### Diterapkan ke rencana
+
+| # | Perubahan | Alasan | Task |
+|---|---|---|---|
+| 1 | Status tersimpan tunggal `pending`. `retry_scheduled` menjadi status turunan (`pending` dengan `attempts > 0`) | Query claim menjadi satu status, menghindari kemungkinan filesort pada `IN (...)`, dan state machine lebih sederhana | 1 (ADR-007) |
+| 2 | Query polling hanya memilih `id`. Payload dan snapshot dimuat setelah lock | Payload sampai 1 MiB tidak ikut terbaca pada setiap poll | 8 |
+| 3 | Polling adaptif: setelah claim berhasil, poll lagi tanpa menunggu interval | Menurunkan latensi tanpa mengubah desain | 8 |
+| 4 | Hormati `Retry-After` dari target pada `429` dan `503` | Header respons sudah dibaca, jadi biayanya kecil | 8 |
+| 5 | Tulis batas jaminan fencing token: ia melindungi state, bukan efek samping di target. Worker yang macet melewati lease masih bisa mengirim POST. Yang mencegah efek ganda hanya `Idempotency-Key` di target | Pewawancara senior akan menanyakannya | 1, interview-notes |
+| 6 | Tulis bahwa jendela dedup sama dengan masa retensi (14 hari). Event yang diulang setelah itu menjadi execution baru | Batasan yang belum tertulis | 1 |
+| 7 | Tambahkan model kapasitas. Contoh perhitungan kasar: payload 1 MiB × 250 aktif per flow = 250 MB per flow | Mengaitkan kuota dengan ukuran data | 1 |
+| 8 | Satu `validate` dan satu `transform` per flow | Menghapus aturan urutan dan kerumitan data antara | 5 |
+| 9 | OpenAPI saja sebagai kontrak, tanpa Swaggo | Dua sumber kontrak akan menyimpang | 23 |
+| 10 | [ROADMAP.md](../../ROADMAP.md) menjadi sumber kebenaran urutan dan status. Kartu ALJ dipetakan ke Task | Tiga rencana dengan penomoran berbeda akan menyimpang | 1 |
+| 11 | `stop_grace_period` Compose minimal 30 detik | Default Docker 10 detik lebih pendek dari `ALURJET_SHUTDOWN_TIMEOUT` (20 detik), sehingga worker di-SIGKILL di tengah attempt | 4 |
+| 12 | `/metrics` listen di `0.0.0.0` di dalam kontainer. Loopback berlaku pada port yang dipublikasikan (`127.0.0.1:9090:9090`) | Binding loopback di dalam kontainer membuat metrik tidak bisa di-scrape | 3, 4 |
+| 13 | Dukungan `*_FILE` untuk rahasia | Praktik standar Docker secrets | 3 |
+| 14 | `mem_limit` dan `cpus` di Compose | Membuat benchmark dapat diulang | 4, 11 |
+| 15 | Subcommand `alurjet migrate` dengan `go:embed`. Service `migrate` Compose memakai image yang sama | Satu image dan satu versi menjamin skema cocok dengan binary | 4 |
+| 16 | CI memakai `services: mysql:8.4` untuk tes integrasi dan menjalankan `go test -race` di runner Linux | Lebih sederhana dan menghilangkan masalah cgo di Windows. `docker-compose.test.yml` tetap untuk lokal | 3 |
+
+### Dihapus atau diperkecil
+
+- Banyak step `transform` berantai (diganti satu `transform`, lihat nomor 8).
+- Swaggo (diganti OpenAPI, nomor 9).
+- Dependabot dan tracing opsional dihapus dari v0.3 (Task 19 dan 20). SBOM dan cosign tetap karena murah dengan goreleaser.
+- Dashboard dan SLO diperkecil menjadi satu dashboard, dua alert, dan dua SLI (Task 17).
+
+### Belum diputuskan
+
+- Validasi `required` sinkron saat ingest (`422`) atau tetap di worker (`dead_letter`).
+- Replay dengan outbound key baru sebagai opsi.
+- Mempertahankan `ALURJET_DEV_PRIVATE_ORIGIN` atau menggantinya dengan satu flag demo (default mati) dan dialer yang bisa disuntik di tes.
+- Menggabungkan dokumen yang tumpang tindih (`faq.md`, `troubleshooting.md`, `monitoring.md`). Dikerjakan bersama Task 1 hanya bila murah.
+
 ## Keputusan terkini
 
 | Topik | Keputusan |
@@ -80,6 +119,10 @@ Saat review, repository berisi dokumen dan belum ada kode. Satu-satunya hal yang
 | Paginasi | `page` dan `limit` di v0.1.0 |
 | Masuk v0.1.0 | `/metrics`, jitter backoff, retensi sederhana, CI sejak awal, skrip beban k6, `make demo`, fuzz test detektor field JSON berulang |
 | Dibuang dari v0.1.0 | Dependabot, dashboard Grafana, SLO, model ancaman terpisah (semua pindah ke v0.3 atau v1.0) |
+| Status antrean | Tersimpan: `pending`, `running`, `succeeded`, `dead_letter`. `retry_scheduled` menjadi status turunan di API dan metrik ([ADR-007](decisions.md)) |
+| Struktur flow | Satu `validate` dan satu `transform` sebelum `http` |
+| Kontrak API | OpenAPI sebagai satu-satunya sumber, tanpa Swaggo |
+| Sumber kebenaran rencana | [ROADMAP.md](../../ROADMAP.md). Kartu ALJ dipetakan ke Task di [implementation-plan.md](implementation-plan.md) |
 | Keputusan lama yang tetap | ADR-002 (paket hemat), ADR-003 (`headers` target), ADR-005 (toolchain), ADR-006 (penyederhanaan M2, kecuali healthcheck worker diganti server `/metrics` dan `/healthz`), module `github.com/lathief/AlurJet` |
 
 ## Batasan yang diketahui (calon ADR-010)
@@ -89,6 +132,9 @@ Saat review, repository berisi dokumen dan belum ada kode. Satu-satunya hal yang
 - Urutan eksekusi tidak dijamin.
 - Delivery at-least-once, bukan exactly-once.
 - Replay dengan outbound key yang sama mungkin tidak berefek pada target yang menyimpan hasil per key.
+- Fencing token melindungi state di database, bukan efek samping di target. Worker yang macet melewati lease masih bisa mengirim POST. Pencegahan efek ganda bergantung pada `Idempotency-Key` di target.
+- Jendela dedup sama dengan masa retensi. Event yang diulang setelah baris dihapus menjadi execution baru.
+- Kebutuhan data: payload sampai 1 MiB dan snapshot disimpan per execution, jadi 250 execution aktif pada satu flow dapat memakai sekitar 250 MB. Angka ini perhitungan kasar dan belum diukur.
 
 ## Peta rilis
 
@@ -107,14 +153,14 @@ Estimasi sekitar 16 minggu solo part-time dan **belum divalidasi**: Fase A 2 har
 
 | Task | Judul | Bukti selesai |
 |---|---|---|
-| 1 | Selaraskan desain dengan keputusan sederhana | DDL berjalan pada `mysql:8.4` sekali pakai, 0 tautan rusak, variabel `.env.example` dan `configuration.md` cocok |
+| 1 | Selaraskan desain dengan keputusan terbaru (ADR-007: PK `BIGINT`, `public_id`, status `pending` tunggal, kuota lunak), tulis batas fencing, jendela dedup, model kapasitas, `.gitattributes`, dan pemetaan ALJ ke Task | DDL baru berjalan pada `mysql:8.4` sekali pakai, state machine di desain diperbarui, 0 tautan rusak, variabel `.env.example` dan `configuration.md` cocok |
 | 2 | README dua bahasa, roadmap v1.0, dan `make docs-check` | `docs-check` lulus dan gagal bila heading atau blok kode salah satu README diubah |
-| 3 | Fondasi, CI, `/healthz`, `/metrics` | CI hijau, `/healthz` dan `/metrics` berhasil, konfigurasi salah keluar nonnol tanpa mencetak rahasia |
-| 4 | Migrasi, Compose, Dockerfile non-root, mock receiver | Bootstrap dari volume kosong, startup ulang no-op, migrasi rusak menahan API dan worker |
-| 5 | Parser DSL dan engine | Kasus tidak valid ditolak dengan lokasi error, token angka keluar identik |
+| 3 | Fondasi, CI (service container `mysql:8.4`, `-race` di Linux), `/healthz`, `/metrics` (listen `0.0.0.0` di kontainer), dukungan `*_FILE` | CI hijau, `/healthz` dan `/metrics` berhasil, konfigurasi salah keluar nonnol tanpa mencetak rahasia |
+| 4 | Migrasi (`alurjet migrate` dengan `go:embed`), Compose (`stop_grace_period` 30 detik, `mem_limit`, `cpus`), Dockerfile non-root, mock receiver | Bootstrap dari volume kosong, startup ulang no-op, migrasi rusak menahan API dan worker, worker berhenti bersih saat `docker compose stop` |
+| 5 | Parser DSL dan engine (maksimal satu `validate` dan satu `transform`) | Kasus tidak valid ditolak dengan lokasi error (termasuk dua `transform`), token angka keluar identik |
 | 6 | Manajemen flow | Import `201`, kode `401`, `415`, `413`, `422`, `409`, `404` teruji |
 | 7 | Ingest webhook dengan fuzz test | Request identik memberi ID sama, body beda memberi `409`, kuota penuh memberi `429`, ingest serentak menghasilkan satu baris |
-| 8 | Alur tipis end-to-end (worker, claim `SKIP LOCKED`, retry dengan jitter, `EXPLAIN` claim) | Dua worker tidak mengklaim execution yang sama, `500` menjadi retry lalu sukses dengan key sama, satu tes E2E di CI |
+| 8 | Alur tipis end-to-end (worker, claim `SKIP LOCKED` yang memilih `id` saja, polling adaptif, retry dengan jitter, hormati `Retry-After`, `EXPLAIN` claim) | Dua worker tidak mengklaim execution yang sama, `500` menjadi retry lalu sukses dengan key sama, `EXPLAIN` tanpa filesort, satu tes E2E di CI |
 | 9 | Pengerasan outbound (SSRF, `headers`) | Target IP privat ditolak, `Authorization` sampai ke mock, nilai header tidak tercatat |
 | 10 | Recovery, replay, retensi, `make demo` | Worker dimatikan di tengah attempt lalu dipulihkan, replay serentak menghasilkan satu execution, retensi tidak menghapus `pending` atau `running` |
 | 11 | Benchmark k6 dan rilis v0.1.0 | `docs/benchmarks.md` berisi angka, Quickstart dari lingkungan bersih, tag `v0.1.0` |
@@ -123,13 +169,13 @@ Estimasi sekitar 16 minggu solo part-time dan **belum divalidasi**: Fase A 2 har
 | 14 | Token webhook di database dengan rotasi | Webhook diterima tanpa restart, tidak ada token mentah di DB atau log |
 | 15 | Pause flow, replay massal, lihat payload | Target dimatikan, flow dijeda, dead-letter direplay massal sampai `succeeded` |
 | 16 | Contoh integrasi GitHub nyata dan rilis v0.2.0 | Event GitHub nyata sampai ke tujuan, tag `v0.2.0` |
-| 17 | Dashboard, alert, SLO | Alert terpicu saat worker dimatikan |
+| 17 | Satu dashboard, dua alert, dua SLI dan SLO | Alert terpicu saat worker dimatikan |
 | 18 | Kebijakan migrasi dan kompatibilitas | Migrasi v0.1 ke v0.3 pada data berisi, dua versi berjalan terhadap skema baru |
-| 19 | Rilis otomatis (goreleaser, GHCR, SBOM, cosign, govulncheck, dependabot) | `cosign verify` berhasil pada image rilis percobaan |
-| 20 | `request_id`, tracing opsional, rilis v0.3.0 | Satu event dapat dilacak dari `202` sampai attempt lewat log, tag `v0.3.0` |
+| 19 | Rilis otomatis (goreleaser, GHCR, SBOM, cosign, govulncheck) | `cosign verify` berhasil pada image rilis percobaan |
+| 20 | `request_id` dan rilis v0.3.0 (tracing dihapus) | Satu event dapat dilacak dari `202` sampai attempt lewat log, tag `v0.3.0` |
 | 21 | Uji invarian dengan injeksi kegagalan | Lari satu jam tanpa pelanggaran invarian |
 | 22 | Model ancaman, tabel failure mode, review keamanan | Tiap baris failure mode menaut ke tes atau metrik |
-| 23 | Pembekuan kontrak API (OpenAPI, tes kontrak, kebijakan deprecation) | Perubahan yang memutus kompatibilitas membuat CI gagal |
+| 23 | Pembekuan kontrak API (OpenAPI sebagai satu-satunya sumber, tes kontrak, kebijakan deprecation) | Perubahan yang memutus kompatibilitas membuat CI gagal |
 | 24 | Dokumen kunci dua bahasa | `docs-check` lulus pada dokumen kunci dan Anda meninjau terjemahan |
 | 25 | Interview notes dengan bukti nyata dan rilis v1.0.0 | Quickstart bersih, CI hijau, uji invarian lulus, tag `v1.0.0` |
 

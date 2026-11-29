@@ -65,13 +65,15 @@ Tulis versi Anda sendiri di sini:
 - Claim memakai `SELECT ... FOR UPDATE SKIP LOCKED`. Baris yang sedang dikunci worker lain dilewati, bukan ditunggu.
 - Dalam satu transaksi: ubah status ke `running`, naikkan `attempts`, buat token lease baru, dan buat attempt. Commit dulu, baru kerjakan I/O.
 - Tidak ada I/O jaringan di dalam transaksi.
-- Query claim memakai `status IN (...) ORDER BY available_at, id`, yang kemungkinan memicu filesort pada indeks `(status, available_at, id)`. Belum diukur. Rencananya `EXPLAIN` di Task 8, dengan opsi `UNION ALL` per status.
+- Awalnya query claim memakai `status IN ('pending','retry_scheduled') ORDER BY available_at, id`, yang kemungkinan memicu filesort pada indeks `(status, available_at, id)`. Itu belum diukur. Keputusannya: status tersimpan hanya `pending`, dan `retry_scheduled` menjadi status turunan (`pending` dengan `attempts > 0`), sehingga query claim satu status. Query hanya memilih `id`, dan payload dimuat setelah lock ([ADR-007](decisions.md)).
+- `EXPLAIN` tetap dijalankan di Task 8 untuk membuktikan indeks dipakai tanpa filesort. Jangan mengklaim hasilnya sebelum diukur.
 - Rujukan: desain §5 "Claim, finalisasi, dan recovery". Bukti: **Rancangan** (tes dua worker di Task 8). Perilaku `SKIP LOCKED` konkuren belum diuji.
 
 **B2. Apa itu lease dan fencing token? Kenapa perlu?**
 - Lease: worker "menyewa" execution sampai `lease_until`. Jika worker mati, sewa kedaluwarsa dan recovery mengambil alih.
 - Fencing token: setiap claim menghasilkan token baru. Finalisasi hanya sah jika status masih `running`, token cocok, dan lease belum lewat. Worker lama yang "bangun" setelah diambil alih tidak bisa menimpa hasil worker baru.
 - Contoh yang bisa Anda ceritakan: worker A macet 90 detik, lease 60 detik. Recovery menyerahkan ke worker B. Saat A pulih dan mencoba finalisasi, guard menolaknya (`ErrLostLease`).
+- **Batas yang harus Anda akui:** fencing melindungi state di database, bukan efek samping di target. Jika A sudah mengirim POST sebelum macet (atau tepat setelah lease habis), target tetap menerimanya. Timeout attempt (15 detik) yang lebih pendek dari lease (60 detik) memperkecil kemungkinannya, tetapi proses yang beku (GC pause, VM dijeda) tetap bisa melewatinya. Yang mencegah efek ganda adalah `Idempotency-Key` di target.
 
 **B3. Kenapa waktu lease memakai jam MySQL, bukan jam aplikasi?**
 - Jam antar mesin bisa berbeda. Dengan satu sumber waktu (MySQL), keputusan "lease sudah habis atau belum" konsisten untuk semua worker.
@@ -94,6 +96,7 @@ Tulis versi Anda sendiri di sini:
 **B6. Bagaimana retry dan backoff bekerja?**
 - `initialDelay × 2^(n-1)` dengan batas 60 detik, default 3 attempt. Jitter ±20% (direncanakan) agar retry tidak serentak setelah target pulih.
 - Hanya timeout, `408`, `429`, `5xx`, dan error transport sementara yang dicoba lagi. Error validasi, redirect, TLS, dan `4xx` lain langsung `dead_letter`.
+- Rencana: hormati header `Retry-After` dari target pada `429` dan `503` (Task 8). Bukti: **Rancangan**.
 - Bukti jitter: **Rancangan**.
 
 **B7. Replay memakai outbound key yang sama. Apakah replay pasti berefek di target?**
@@ -113,7 +116,7 @@ Tulis versi Anda sendiri di sini:
 **C1. Kenapa PK `BIGINT` dan `public_id` UUID terpisah?**
 - Awalnya PK UUID v4 `CHAR(36)`. Masalahnya: insert acak memecah halaman clustered index dan setiap indeks sekunder membawa 36 byte PK.
 - Rencananya PK `BIGINT` urut untuk performa, `public_id` UUID untuk API supaya ID tidak bisa ditebak dan tidak membocorkan jumlah data.
-- Jujur: ini keputusan yang berubah setelah review. Itu sehat, dan ADR-007 akan mencatat alasannya.
+- Jujur: ini keputusan yang berubah setelah review. Itu sehat, dan [ADR-007](decisions.md) mencatat alasannya.
 - Bukti: **Rancangan** (DDL v1 terbukti, skema baru belum).
 
 **C2. Kenapa snapshot flow disimpan di setiap execution, bukan di tabel versi terpisah?**
@@ -127,6 +130,7 @@ Tulis versi Anda sendiri di sini:
 - Jika `event_id` sama tetapi isi berbeda, itu bug atau penyalahgunaan di sisi pengirim, jadi `409 EVENT_ID_CONFLICT`.
 - Hash dihitung dari byte asli tanpa serialisasi ulang. Spasi pun dianggap beda. Pengirim harus mengulang byte yang sama.
 - Unique key adalah pengaman untuk request serentak.
+- Batas: jendela dedup sama dengan masa retensi (default 14 hari). Event yang diulang setelah barisnya dihapus menjadi execution baru. Ini perlu Anda sebut sebagai batasan, bukan kejutan.
 
 **C4. Kenapa payload disimpan sebagai `LONGTEXT`, bukan `JSON`?**
 - Tipe `JSON` MySQL menormalisasi angka dan urutan key. Kita perlu menjaga token angka asli (misalnya `9007199254740993`) sampai request keluar.
@@ -190,6 +194,7 @@ Tulis versi Anda sendiri di sini:
 - Kuota per flow lunak, jadi bisa terlampaui sebanyak jumlah ingest serentak. Sebagai gantinya ingest tidak diserialkan per flow.
 - Pool worker bersama, jadi satu flow lambat dapat menyita slot flow lain.
 - Urutan eksekusi tidak dijamin.
+- Kebutuhan data: payload sampai 1 MiB dan snapshot disimpan per execution. Perhitungan kasar 250 aktif × 1 MiB = sekitar 250 MB per flow pada kasus terburuk. Ini perkiraan, bukan hasil ukur.
 - Angka nyata: **isi setelah skrip beban dijalankan** (lihat `docs/benchmarks.md`). Jangan menyebut angka sebelum diukur.
 
 **F2. Bagaimana Anda menskalakannya 10x?**
@@ -229,6 +234,8 @@ Tulis versi Anda sendiri di sini:
 - [ ] Saya sudah menulis ulang semua jawaban di atas dengan kata-kata sendiri.
 - [ ] Saya bisa menjelaskan invarian sistem dan cara mengujinya dengan injeksi kegagalan.
 - [ ] Saya bisa menjelaskan trade-off kuota lunak dan replay dengan key yang sama.
+- [ ] Saya bisa menjelaskan apa yang dilindungi fencing token dan apa yang tidak.
+- [ ] Saya bisa menjelaskan kenapa `retry_scheduled` menjadi status turunan, dan apa konsekuensinya.
 - [ ] Saya punya jawaban jujur tentang peran alat bantu AI.
 
 Lihat [review multi-peran](review-multi-peran.md), [review portofolio](review-portofolio.md), [catatan keputusan](decisions.md), [desain sistem](../../SYSTEM_DESIGN.md), dan [verifikasi](verification.md).
