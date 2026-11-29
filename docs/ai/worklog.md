@@ -54,6 +54,16 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** `database.md`, `SYSTEM_DESIGN.md`, `api.md`, `AGENTS.md`, dan `.env.example` masih memakai skema v1 dan kuota ketat sampai Task 1. Estimasi sekitar 16 minggu belum divalidasi.
 - **Tugas berikutnya:** Task 1 pada [rencana 25 task](review-multi-peran.md#rencana-25-task): selaraskan desain dengan keputusan sederhana. Prasyarat: persetujuan pemilik proyek untuk mengubah dokumen desain.
 
+## 2026-11-26 — Penyesuaian dari review lanjutan (backend, principal, DevOps)
+
+- **Tujuan dan status:** selesai. Mencatat penyesuaian rencana dari review lanjutan. Hanya perubahan Markdown. `SYSTEM_DESIGN.md`, `database.md`, `api.md`, `AGENTS.md`, `.env.example`, dan kode **tidak diubah**.
+- **Berkas:** branch `docs/penyesuaian-review-lanjutan` (dari `master` setelah PR #3). Diubah: `docs/ai/decisions.md` (ADR-007 baru, ADR-004 digantikan), `docs/ai/review-multi-peran.md`, `docs/ai/interview-notes.md`, `docs/ai/implementation-plan.md`, `ROADMAP.md`, `CHANGELOG.md`, dan worklog ini. Belum di-commit.
+- **Perintah yang dijalankan dan hasil:** pemeriksaan tautan relatif dan anchor dengan skrip Node sementara (sudah dihapus). Hasil: 31 berkas `.md`, 278 tautan, 0 rusak, dan heading ADR-007 ada.
+- **Pemeriksaan tertunda:** tidak ada klaim baru yang terbukti. `EXPLAIN` claim tanpa filesort, `SKIP LOCKED` konkuren, status `pending` tunggal, dan kuota lunak masih **Rancangan**. DDL baru belum dijalankan. DDL di `database.md` masih v1 (UUID sebagai PK, status `retry_scheduled`).
+- **Keputusan yang berubah:** [ADR-007](decisions.md). Tiga hal masih belum diputuskan: validasi sinkron `required`, replay dengan key baru, dan `ALURJET_DEV_PRIVATE_ORIGIN` versus flag demo.
+- **Risiko terbuka:** desain dan referensi lain (`SYSTEM_DESIGN.md` §4–5, `database.md`, `api.md`, `errors.md`, `tracking-executions.md`, `troubleshooting.md`, `monitoring.md`, `verification.md`) masih memakai skema dan status lama sampai Task 1. Daftar milestone M0–M4 di ROADMAP.md belum mencerminkan semua penyesuaian.
+- **Tugas berikutnya:** Task 1 pada [rencana 25 task](review-multi-peran.md#rencana-25-task). Prasyarat: persetujuan pemilik proyek untuk mengubah dokumen desain.
+
 ## Format entri
 
 ```text

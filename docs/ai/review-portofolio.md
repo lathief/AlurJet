@@ -70,7 +70,7 @@ Berkas khas agen (`AGENTS.md`, `docs/ai/worklog.md`, `docs/ai/implementation-pla
 | R-7 | Keputusan lama tetap: paket hemat (ADR-002), `headers` pada step `http` (ADR-003), toolchain (ADR-005), penyederhanaan M2 (ADR-006), module `github.com/lathief/AlurJet`. |
 | R-8 | Kuota per flow lunak, tanpa lock row flow. |
 
-ADR baru yang akan ditulis: ADR-007 (skema: PK `BIGINT` dan `public_id`), ADR-008 (operabilitas: metrics, port worker, jitter, retensi), ADR-009 (kebijakan bahasa dokumen), dan ADR-010 (batasan yang diketahui). ADR-008 sebagian menggantikan ADR-006 pada healthcheck worker, karena worker kini membuka port kecil untuk `/metrics` dan `/healthz`.
+ADR-007 (skema antrean) sudah ditulis di [decisions.md](decisions.md). ADR yang masih akan ditulis: ADR-008 (operabilitas: metrics, port worker, jitter, retensi), ADR-009 (kebijakan bahasa dokumen), dan ADR-010 (batasan yang diketahui). ADR-008 sebagian menggantikan ADR-006 pada healthcheck worker, karena worker kini membuka port kecil untuk `/metrics` dan `/healthz`.
 
 ## Rancangan perubahan
 

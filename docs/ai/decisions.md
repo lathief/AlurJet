@@ -11,9 +11,10 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 | 001 | Kontrak inti blueprint (antrean MySQL, satu HTTP POST terakhir, dedup byte body, replay, token per slug, recovery M2) | Diterima |
 | 002 | Paket hemat: tunda ambang global dan anggaran byte per transform | Diterima |
 | 003 | Header target lewat template dengan resolusi saat dispatch | Diterima |
-| 004 | Skema ID dan collation | Diterima |
+| 004 | Skema ID dan collation | Digantikan oleh ADR-007 |
 | 005 | Toolchain dan versi | Diterima |
 | 006 | Penyederhanaan M2 dan module path | Diterima |
+| 007 | Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal | Diterima, belum diterapkan di desain (Task 1) |
 
 ## ADR-001 — Kontrak inti blueprint
 
@@ -57,7 +58,7 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 
 ## ADR-004 — Skema ID dan collation
 
-- **Status:** Diterima. **Tanggal:** 2026-11-26.
+- **Status:** Digantikan oleh [ADR-007](#adr-007--skema-antrean-pk-bigint-public_id-dan-status-pending-tunggal). **Tanggal:** 2026-11-26.
 - **Konteks:** `event_id` dan `replay_request_key` harus dibandingkan case-sensitive. Dokumen memakai ID integer untuk flow dan UUID untuk execution tanpa tipe kolom.
 - **Keputusan:** `flows.id` `BIGINT UNSIGNED` auto-increment. `executions.id` UUID v4 `CHAR(36)`. Kolom kunci `ascii_bin`. Waktu `DATETIME(3)` UTC. Skema lengkap di [referensi database](../reference/database.md).
 - **Alternatif:** UUID v7 `BINARY(16)` (lebih efisien untuk indeks, lebih sulit dibaca saat debugging).
@@ -83,3 +84,29 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
   - Module path adalah `github.com/lathief/AlurJet`. Go 1.23.1 terpasang di mesin pengembangan.
 - **Alternatif:** memangkas lease atau kuota dari M2 (ditolak: keduanya kontrak inti). Menunda seluruh pemeriksaan IP (ditolak: risiko SSRF).
 - **Konsekuensi:** kebijakan jaringan sedikit lebih longgar secara formal tetapi sama amannya terhadap SSRF. Kegagalan worker terdeteksi dari log atau execution yang tertahan `pending`. Bukti konkurensi yang lebih kuat datang di M3, sehingga M2 dapat dinyatakan selesai sebelum semua race teruji. Modul memakai huruf kapital sesuai nama repository. Go mengizinkannya, tetapi semua impor internal harus memakai kapitalisasi yang sama.
+
+## ADR-007 — Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal
+
+- **Status:** Diterima. **Tanggal:** 2026-11-26. Menggantikan ADR-004 dan bagian "kuota per flow ketat" pada ADR-001. **Belum diterapkan** di `SYSTEM_DESIGN.md`, `database.md`, dan `api.md`. Penerapannya adalah Task 1 pada [review multi-peran](review-multi-peran.md#rencana-25-task), dan DDL baru harus dijalankan ulang pada MySQL 8.4 sebelum menjadi migrasi.
+- **Konteks:**
+  - PK UUID v4 `CHAR(36)` memecah halaman clustered index dan membuat setiap indeks sekunder membawa 36 byte.
+  - Query claim `status IN ('pending','retry_scheduled') ORDER BY available_at, id` pada indeks `(status, available_at, id)` kemungkinan memecah scan menjadi dua rentang dan memicu filesort. Hal ini belum diukur.
+  - Lock row flow untuk kuota ketat menyerialkan ingest per flow.
+- **Keputusan:**
+  - `executions.id` bertipe `BIGINT UNSIGNED` auto-increment dan menjadi PK serta target FK, termasuk `execution_attempts.execution_id` dan `replayed_from_id`. `public_id` `CHAR(36)` (UUID v4, unik) dipakai API sebagai `execution_id`. `outbound_idempotency_key` diisi dari `public_id` saat ingest dan disalin saat replay.
+  - Tabel `flow_versions` tidak dibuat. `flow_snapshot` tetap disimpan di execution.
+  - Status tersimpan: `pending`, `running`, `succeeded`, `dead_letter`. Retry dan recovery lease memindahkan execution kembali ke `pending` dengan `available_at` di masa depan dan `attempts > 0`. Nilai `retry_scheduled` tetap muncul di API, metrik, dan dokumentasi pengguna sebagai status turunan (`pending` dengan `attempts > 0`). Filter `status=retry_scheduled` dipetakan ke kondisi itu.
+  - Query claim hanya memilih `id`: `status = 'pending' AND available_at <= db_now ORDER BY available_at, id LIMIT 1 FOR UPDATE SKIP LOCKED`. Payload dan snapshot dimuat setelah lock.
+  - Kuota per flow lunak. Execution aktif (`pending` dan `running`) dihitung lewat probe berindeks tanpa lock row flow. Dedup dijamin unique key `(flow_id, event_id)`.
+- **Alternatif:**
+  - Mempertahankan `retry_scheduled` sebagai status tersimpan dengan `UNION ALL` per status (ditolak: dua status dan dua query untuk satu antrean).
+  - UUID v7 `BINARY(16)` sebagai PK (ditolak: sulit dibaca saat debugging, sedangkan `public_id` memberi keterbacaan dengan PK kecil).
+  - Tabel `flow_versions` (ditolak: tambahan tabel dan join tanpa manfaat terukur).
+  - Kuota ketat dengan lock row flow (ditolak: menyerialkan ingest per flow, padahal tujuannya hanya melindungi database).
+- **Konsekuensi:**
+  - `pending` punya dua makna (belum pernah dicoba dan menunggu retry) yang dibedakan oleh `attempts`. Metrik `alurjet_executions{status}` menghitung `retry_scheduled` dari kondisi turunan, dan panduan pemecahan masalah menjelaskan "pending terus" untuk kedua kasus.
+  - `CHECK` status pada DDL menjadi empat nilai. State machine di desain berubah: `running` kembali ke `pending` saat retry atau lease expired dengan jatah tersisa.
+  - Baris `executions` lebih besar karena snapshot disalin per execution. Dampaknya diukur di benchmark (Task 11). Pemisahan ke tabel versi tetap menjadi langkah evolusi bila terbukti perlu.
+  - Kuota dapat terlampaui sebanyak jumlah ingest serentak. Ini ditulis sebagai batasan di desain.
+  - `EXPLAIN` query claim tetap dijalankan di Task 8 untuk membuktikan indeks `(status, available_at, id)` dipakai tanpa filesort.
+  - Dokumen yang diselaraskan di Task 1: `SYSTEM_DESIGN.md` §4–5 (termasuk state machine), `database.md`, `api.md`, `errors.md`, `tracking-executions.md`, `troubleshooting.md`, `monitoring.md`, `verification.md`, `AGENTS.md`, dan `.env.example`.
