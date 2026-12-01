@@ -15,6 +15,7 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 | 005 | Toolchain dan versi | Diterima |
 | 006 | Penyederhanaan M2 dan module path | Diterima |
 | 007 | Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal | Diterima, belum diterapkan di desain (Task 1) |
+| 008 | Replay dengan flow terkini (`use_current_flow`) | Diterima, belum diterapkan di desain (Task 1) |
 
 ## ADR-001 — Kontrak inti blueprint
 
@@ -110,3 +111,24 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
   - Kuota dapat terlampaui sebanyak jumlah ingest serentak. Ini ditulis sebagai batasan di desain.
   - `EXPLAIN` query claim tetap dijalankan di Task 8 untuk membuktikan indeks `(status, available_at, id)` dipakai tanpa filesort.
   - Dokumen yang diselaraskan di Task 1: `SYSTEM_DESIGN.md` §4–5 (termasuk state machine), `database.md`, `api.md`, `errors.md`, `tracking-executions.md`, `troubleshooting.md`, `monitoring.md`, `verification.md`, `AGENTS.md`, dan `.env.example`.
+
+## ADR-008 — Replay dengan flow terkini (`use_current_flow`)
+
+- **Status:** Diterima. **Tanggal:** 2026-11-26. Mengubah satu baris pada ADR-001 ("Replay mempertahankan snapshot dan outbound key asal") menjadi default, bukan satu-satunya perilaku. **Belum diterapkan** di `SYSTEM_DESIGN.md` (bagian Replay), `api.md`, `verification.md`, dan `quickstart.md`. Penerapannya adalah Task 1.
+- **Konteks:** Penyebab dead-letter yang paling umum adalah URL atau konfigurasi target yang salah. Replay memakai snapshot lama, sehingga memperbaiki flow tidak membantu. Pengguna juga tidak punya event asli untuk dikirim ulang, karena event itu berasal dari aplikasi pengirim.
+- **Keputusan:**
+  - `POST /api/v1/executions/{id}/replay` menerima query `use_current_flow` (`true` atau `false`, default `false`).
+  - Default: perilaku lama. Payload, snapshot, dan outbound key disalin dari execution asal.
+  - `use_current_flow=true`: payload dan outbound key tetap dari execution asal, tetapi snapshot diambil dari definisi flow terkini pada saat replay (data yang sudah commit). `flow_id` tidak berubah.
+  - Request ulang dengan `Idempotency-Key` yang sama mengembalikan replay yang sudah ada tanpa memeriksa nilai `use_current_flow`. Untuk mengubah pilihan, gunakan key baru.
+  - Retry otomatis tetap selalu memakai snapshot execution itu sendiri.
+  - Kuota per flow, dedup replay `(replayed_from_id, replay_request_key)`, dan pemeriksaan kebijakan outbound saat dispatch tidak berubah.
+- **Alternatif:**
+  - Selalu memakai flow terkini (ditolak: menghilangkan reproduktibilitas dan invarian "replay memakai definisi yang sama").
+  - Mengedit snapshot secara manual (ditolak: permukaan API dan risiko kesalahan bertambah).
+  - Meminta pengirim mengirim event baru (ditolak: sering tidak mungkin).
+- **Konsekuensi:**
+  - Outbound key tetap dari asal. Jika target menyimpan hasil per `Idempotency-Key`, termasuk hasil gagal, replay bisa menerima respons lama. Replay dengan outbound key baru tetap menjadi keputusan terbuka di [review multi-peran](review-multi-peran.md#belum-diputuskan).
+  - Flow terkini bisa tidak kompatibel dengan payload lama (misalnya field `required` baru). Hasilnya `VALIDATION_FAILED` dan `dead_letter` lagi. Ini diterima.
+  - Tes yang perlu ditambah di `verification.md`: replay default memakai snapshot lama, `use_current_flow=true` memakai snapshot baru, dan key yang sama dengan nilai flag berbeda mengembalikan replay pertama.
+  - `quickstart.md` dan `tracking-executions.md` perlu menjelaskan kapan memakai flag ini.
