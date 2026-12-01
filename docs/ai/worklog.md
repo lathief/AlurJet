@@ -64,6 +64,16 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** desain dan referensi lain (`SYSTEM_DESIGN.md` §4–5, `database.md`, `api.md`, `errors.md`, `tracking-executions.md`, `troubleshooting.md`, `monitoring.md`, `verification.md`) masih memakai skema dan status lama sampai Task 1. Daftar milestone M0–M4 di ROADMAP.md belum mencerminkan semua penyesuaian.
 - **Tugas berikutnya:** Task 1 pada [rencana 25 task](review-multi-peran.md#rencana-25-task). Prasyarat: persetujuan pemilik proyek untuk mengubah dokumen desain.
 
+## 2026-11-26 — Catat review `master`, `.gitignore`, dan ADR-008
+
+- **Tujuan dan status:** selesai. Mencatat review ketiga atas dokumen di `master`, membuat `.gitignore` dan `.gitattributes`, dan menulis ADR-008 (replay dengan flow terkini). `SYSTEM_DESIGN.md`, `database.md`, `api.md`, `AGENTS.md`, `.env.example`, dan kode **tidak diubah**.
+- **Berkas:** branch `docs/catat-review-master` (dari `master` di commit `30f3a1f`). Baru: `.gitignore`, `.gitattributes`. Diubah: `docs/ai/decisions.md` (ADR-008), `docs/ai/review-multi-peran.md` (bagian "Review `master`"), `docs/ai/review-portofolio.md` (penomoran ADR yang direncanakan bergeser: operabilitas ADR-009, bahasa ADR-010, batasan ADR-011), dan worklog ini. Belum di-commit.
+- **Perintah yang dijalankan dan hasil:** `git check-ignore -v` mengonfirmasi `.env`, `.env.local`, dan `.kiro/` diabaikan sementara `.env.example` tidak. `git status` setelah `.gitattributes` hanya menampilkan berkas yang memang diubah, jadi tidak ada berkas lama yang berubah karena normalisasi akhir baris. Pemeriksaan tautan dan anchor pada 31 berkas `.md` (folder `.kiro` dikecualikan): 287 tautan, 0 rusak.
+- **Pemeriksaan tertunda:** sepuluh pertentangan antar-dokumen di review `master` belum diselesaikan. ADR-008 belum tercermin di `api.md`, desain §5, `verification.md`, dan `quickstart.md`.
+- **Keputusan yang berubah:** [ADR-008](decisions.md). Masih terbuka: validasi `required` sinkron, replay dengan outbound key baru, dan `ALURJET_DEV_PRIVATE_ORIGIN` versus flag demo.
+- **Risiko terbuka:** aturan prioritas di `AGENTS.md` masih menyebut desain di atas ADR, bertentangan dengan `implementation-plan.md`. Belum diubah karena di luar lingkup pekerjaan ini.
+- **Tugas berikutnya:** balik aturan prioritas di `AGENTS.md`, lalu Task 1 pada [rencana 25 task](review-multi-peran.md#rencana-25-task).
+
 ## Format entri
 
 ```text

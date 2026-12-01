@@ -1,0 +1,17 @@
+# Secrets: only .env.example is tracked
+.env
+.env.*
+!.env.example
+
+# Kiro IDE workspace files
+.kiro/
+
+# Go build output and test artifacts
+/bin/
+/dist/
+*.test
+*.out
+
+# OS files
+.DS_Store
+Thumbs.db

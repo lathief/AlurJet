@@ -39,9 +39,9 @@ Rancangan cukup matang untuk portofolio middle dan sebagian sudah setara senior.
 |---|---|---|
 | 6 | **PK UUID v4 `CHAR(36)` pada tabel antrean (ADR-004).** Insert acak memecah halaman clustered index dan setiap indeks sekunder membawa 36 byte PK. | PK `BIGINT` internal, `public_id` UUID untuk API (ADR-007). |
 | 7 | **Setiap execution menyalin `flow_snapshot` ke tabel panas.** | Diterima sebagai trade-off. Snapshot tetap disimpan di execution karena sederhana dan menjamin retry serta replay memakai definisi yang sama. Tabel `flow_versions` dibatalkan. Dampak ukuran baris diukur di benchmark. |
-| 8 | **Lock row flow pada setiap ingest** menyerialkan penerimaan per flow. | Hapus lock. Kuota menjadi lunak, dedup dijamin unique key, dan kelebihan terbatas pada jumlah ingest serentak. Tulis batasnya (ADR-010). |
+| 8 | **Lock row flow pada setiap ingest** menyerialkan penerimaan per flow. | Hapus lock. Kuota menjadi lunak, dedup dijamin unique key, dan kelebihan terbatas pada jumlah ingest serentak. Tulis batasnya (ADR-011). |
 | 9 | **Backoff tanpa jitter** memicu retry serentak setelah target pulih. | Jitter ±20% dengan sumber acak yang bisa disuntik agar tes deterministik. |
-| 10 | **Fairness antar flow.** Pool worker bersama, jadi satu flow dengan target lambat dapat menyita slot. | Dicatat sebagai batasan yang diketahui (ADR-010). |
+| 10 | **Fairness antar flow.** Pool worker bersama, jadi satu flow dengan target lambat dapat menyita slot. | Dicatat sebagai batasan yang diketahui (ADR-011). |
 | 11 | **Tidak ada retensi dan urutan tidak disebut.** | Job retensi sederhana dan pernyataan bahwa urutan eksekusi tidak dijamin. Paginasi tetap `page` dan `limit` di v0.1.0. Keyset hanya jika waktu ada. |
 | 12 | **HMAC webhook ditunda** (ADR-002). | Dijadwalkan v0.2.0, bersama `trigger.eventId` yang dapat dikonfigurasi dan token di database. |
 
@@ -70,7 +70,7 @@ Berkas khas agen (`AGENTS.md`, `docs/ai/worklog.md`, `docs/ai/implementation-pla
 | R-7 | Keputusan lama tetap: paket hemat (ADR-002), `headers` pada step `http` (ADR-003), toolchain (ADR-005), penyederhanaan M2 (ADR-006), module `github.com/lathief/AlurJet`. |
 | R-8 | Kuota per flow lunak, tanpa lock row flow. |
 
-ADR-007 (skema antrean) sudah ditulis di [decisions.md](decisions.md). ADR yang masih akan ditulis: ADR-008 (operabilitas: metrics, port worker, jitter, retensi), ADR-009 (kebijakan bahasa dokumen), dan ADR-010 (batasan yang diketahui). ADR-008 sebagian menggantikan ADR-006 pada healthcheck worker, karena worker kini membuka port kecil untuk `/metrics` dan `/healthz`.
+ADR-007 (skema antrean) sudah ditulis di [decisions.md](decisions.md). ADR yang masih akan ditulis: ADR-009 (operabilitas: metrics, port worker, jitter, retensi), ADR-010 (kebijakan bahasa dokumen), dan ADR-011 (batasan yang diketahui). ADR-009 sebagian menggantikan ADR-006 pada healthcheck worker, karena worker kini membuka port kecil untuk `/metrics` dan `/healthz`.
 
 ## Rancangan perubahan
 
@@ -89,7 +89,7 @@ ADR-007 (skema antrean) sudah ditulis di [decisions.md](decisions.md). ADR yang 
 - Retensi: worker menghapus execution terminal yang lebih tua dari `ALURJET_RETENTION_DAYS` (default 14, `0` menonaktifkan) secara bertahap. Masa dedup sama dengan masa retensi.
 - Paginasi memakai `page` dan `limit` pada v0.1.0.
 
-### Batasan yang diketahui (calon ADR-010)
+### Batasan yang diketahui (calon ADR-011)
 
 - Tidak ada lock row flow pada ingest, jadi kuota dapat terlampaui sebanyak jumlah ingest serentak.
 - Pool worker bersama, jadi satu flow lambat dapat menyita slot.
@@ -97,7 +97,7 @@ ADR-007 (skema antrean) sudah ditulis di [decisions.md](decisions.md). ADR yang 
 - Delivery at-least-once, bukan exactly-once.
 - Replay dengan outbound key yang sama mungkin tidak berefek pada target yang menyimpan hasil per key.
 
-### Kebijakan bahasa (calon ADR-009)
+### Kebijakan bahasa (calon ADR-010)
 
 - Inggris: `README.md`. Dokumen kunci menyusul pada v1.0.
 - Indonesia: `README.id.md` dan semua dokumen lain.

@@ -63,7 +63,7 @@ Saat review, repository berisi dokumen dan belum ada kode. Satu-satunya hal yang
 | Sebelum kode | Token webhook di database (keputusan: ditunda ke v0.2.0) | Sedang | v0.2.0 |
 | Sebelum kode | Kuota lunak tanpa lock flow | Kecil | Task 1 |
 | Sebelum kode | Terjemahan Inggris dipindah setelah desain beku | Nol | v1.0 |
-| Sebelum kode | `.gitattributes` | Nol | Task 1 |
+| Sebelum kode | `.gitignore` dan `.gitattributes` | Nol | Selesai (branch `docs/catat-review-master`) |
 | Saat membangun | `EXPLAIN` query claim, `request_id`, pesan error berlokasi, filter `event_id`, `make init` | Kecil | Task 3 sampai 8 |
 | Saat membangun | Uji invarian dengan injeksi kegagalan | Sedang | v1.0 |
 | Setelah jalan | Tabel failure mode, model ancaman, dashboard dan alert, SLO | Kecil sampai sedang | v0.3 dan v1.0 |
@@ -107,6 +107,72 @@ Review lanjutan dari sudut senior backend, principal engineer, dan DevOps (2026-
 - Mempertahankan `ALURJET_DEV_PRIVATE_ORIGIN` atau menggantinya dengan satu flag demo (default mati) dan dialer yang bisa disuntik di tes.
 - Menggabungkan dokumen yang tumpang tindih (`faq.md`, `troubleshooting.md`, `monitoring.md`). Dikerjakan bersama Task 1 hanya bila murah.
 
+## Review `master` sebagai patokan awal pengembangan
+
+Review ketiga (2026-11-26) atas seluruh dokumen di `master` dari sudut senior backend, principal engineer, DevOps, dan product owner. Semuanya analisis dokumen. Tidak ada yang dijalankan, dan `SYSTEM_DESIGN.md`, `database.md`, `api.md`, serta `AGENTS.md` belum diubah.
+
+**Kesimpulan:** isinya kuat, tetapi belum layak menjadi patokan karena dokumen saling bertentangan. ADR-007 dan ADR-008 sudah diputuskan, sedangkan desain dan referensi masih memakai versi lama.
+
+### Pertentangan yang harus selesai sebelum kode
+
+Semua baris berstatus **belum diselesaikan** dan dikerjakan di Task 1, kecuali baris 1 yang berupa perubahan satu paragraf di `AGENTS.md`.
+
+| # | Yang bertentangan | Lokasi |
+|---|---|---|
+| 1 | Aturan prioritas terbalik. `AGENTS.md` menyebut desain menang atas ADR, padahal [implementation-plan.md](implementation-plan.md) menyebut ADR yang berlaku. ADR harus di atas desain | `AGENTS.md`, `implementation-plan.md` |
+| 2 | Skema. ADR-007 menetapkan PK `BIGINT`, `public_id`, dan status `pending` tunggal. `database.md` dan desain §4–5 masih UUID sebagai PK dan `retry_scheduled`. `database.md` masih merujuk ADR-004 yang sudah digantikan | `database.md`, `SYSTEM_DESIGN.md` |
+| 3 | Kuota. ADR-007 lunak tanpa lock. Desain §5 dan baris "Lock kuota flow" di `verification.md` masih ketat | `SYSTEM_DESIGN.md`, `verification.md` |
+| 4 | Port worker. Rencana: worker membuka `/metrics` dan `/healthz`. Desain dan ROADMAP M0 menulis worker tanpa port dan tanpa healthcheck | `SYSTEM_DESIGN.md`, `ROADMAP.md`, ADR-006 |
+| 5 | Metrik dan retensi masuk v0.1.0 menurut rencana, tetapi desain tidak punya spesifikasi metrik, `database.md` menyatakan "MVP tidak menghapus data", dan `.env.example` tidak punya `ALURJET_METRICS_ADDR` maupun `ALURJET_RETENTION_*` | `SYSTEM_DESIGN.md`, `database.md`, `.env.example` |
+| 6 | Kontrak API. Rencana: OpenAPI saja. Desain §2 dan `README.md` masih Swaggo, dan `api.md` menyebut dokumentasi Swaggo sebagai referensi terbaru | `SYSTEM_DESIGN.md`, `README.md`, `api.md` |
+| 7 | Struktur flow. Rencana: satu `validate` dan satu `transform`. Desain §6 masih "1–10 step" | `SYSTEM_DESIGN.md` |
+| 8 | Target proyek. Header desain menulis "mid-level backend developer", padahal tujuannya mid/senior | `SYSTEM_DESIGN.md` |
+| 9 | Port mock. Desain §8: mock hanya di jaringan Compose. Quickstart memanggil `127.0.0.1:8081/_received` dari host | `SYSTEM_DESIGN.md`, `quickstart.md` |
+| 10 | Dua spesifikasi tes: desain §9 dan matriks `verification.md` memuat kasus yang sama dan akan menyimpang | keduanya |
+
+### Temuan baru per peran
+
+**Senior backend**
+- Filter "masih punya jatah" pada claim tidak bisa ditulis di SQL karena `maxAttempts` ada di snapshot JSON. Keputusan retry sudah dibuat saat finalisasi, jadi filter itu tidak perlu di claim. Hapus kalimatnya atau simpan `max_attempts` sebagai kolom.
+- Replay tidak bisa memperbaiki penyebab dead-letter yang paling umum (URL atau konfigurasi target salah). Diputuskan di [ADR-008](decisions.md): opsi `use_current_flow`.
+- Indeks belum lengkap: tidak ada indeks untuk list execution (`flow_id`, `id DESC`) dan untuk retensi (`status`, `updated_at`). `updated_at` memakai `DEFAULT` tanpa `ON UPDATE`, sehingga aturan "aplikasi yang mengisi" harus tertulis.
+- Urutan transaksi ingest di desain §5 ditulis ulang setelah kuota tanpa lock. Urutan "flow → execution" tidak relevan lagi.
+
+**Senior principal engineer**
+- Tambahkan kriteria "siap menulis kode": sepuluh pertentangan di atas selesai, keputusan terbuka diputuskan, dan DDL baru lulus di MySQL 8.4.
+- Rencanakan rinci hanya rilis berikutnya. Task 1–16 cukup rinci, Task 17–25 cukup sebagai butir sampai ada kode.
+- Permukaan konfigurasi: 29 variabel di `.env.example`. Lima cocok menjadi konstanta (`RECOVERY_INTERVAL`, `RECOVERY_BATCH`, `MAX_RESPONSE_HEADER_BYTES`, `MAX_FLOW_YAML_BYTES`, `SHUTDOWN_TIMEOUT`).
+
+**Senior DevOps**
+- `.gitignore` tidak ada, padahal README menyuruh membuat `.env` berisi rahasia. **Selesai** di branch ini (mengabaikan `.env`, `.env.*` kecuali `.env.example`, dan `.kiro/`).
+- `.gitattributes` tidak ada. **Selesai** di branch ini (`* text=auto eol=lf`).
+- Versi image belum dipin. `mysql:8.4` bergerak. Pin ke patch atau digest agar benchmark dan CI dapat diulang (Task 4).
+- Perlindungan `master`: wajibkan PR dan CI hijau sebelum merge setelah CI ada (Task 3).
+- Compose demo: `.dockerignore`, rotasi log (`max-size`), dan healthcheck untuk mock (Task 4).
+
+**Product owner**
+- Tulis persona dan satu metrik produk: target waktu dari clone sampai pengiriman pertama berhasil di bawah 10 menit (Task 2, README).
+- Kontrak inbound v0.1.0 tidak cocok dengan penyedia nyata (`X-Webhook-Token` dan `X-Event-ID` tidak bisa dikirim GitHub atau Stripe). Dijadwalkan v0.2.0. Tulis sebagai batasan di README.
+
+### Yang tidak perlu
+
+- `review-portofolio.md`: sudah digantikan dokumen ini. Gabung atau hapus.
+- `CHANGELOG.md` sebagai log perubahan dokumen. Itu tugas `worklog.md`. Sisakan changelog untuk rilis.
+- Dua spesifikasi tes (desain §9 dan `verification.md`). Pilih satu. Saran: `verification.md` yang merinci, dan §9 cukup satu paragraf ringkasan.
+- Detail rencana v0.3 dan v1.0 sekarang.
+- `docs/faq.md` dan `docs/examples/order-webhook.md`: isinya kecil dan sebagian mengulang `tracking-executions.md`.
+
+### Urutan tindakan
+
+| # | Tindakan | Status |
+|---|---|---|
+| 1 | `.gitignore` dan `.gitattributes` | Selesai (branch `docs/catat-review-master`) |
+| 2 | Keputusan replay dengan flow terkini | Selesai di [ADR-008](decisions.md). Penerapan di `api.md` dan desain ada di Task 1 |
+| 3 | Balik aturan prioritas di `AGENTS.md` (ADR di atas desain) | Belum |
+| 4 | Task 1: selaraskan sepuluh pertentangan dan jalankan DDL baru di MySQL 8.4 | Belum |
+| 5 | Putuskan keputusan terbuka yang tersisa | Belum |
+| 6 | Mulai ALJ-01 | Menunggu 3–5 |
+
 ## Keputusan terkini
 
 | Topik | Keputusan |
@@ -123,9 +189,10 @@ Review lanjutan dari sudut senior backend, principal engineer, dan DevOps (2026-
 | Struktur flow | Satu `validate` dan satu `transform` sebelum `http` |
 | Kontrak API | OpenAPI sebagai satu-satunya sumber, tanpa Swaggo |
 | Sumber kebenaran rencana | [ROADMAP.md](../../ROADMAP.md). Kartu ALJ dipetakan ke Task di [implementation-plan.md](implementation-plan.md) |
+| Replay | Default memakai snapshot asal. Opsi `use_current_flow=true` memakai snapshot flow terkini. Payload dan outbound key tetap dari asal ([ADR-008](decisions.md)) |
 | Keputusan lama yang tetap | ADR-002 (paket hemat), ADR-003 (`headers` target), ADR-005 (toolchain), ADR-006 (penyederhanaan M2, kecuali healthcheck worker diganti server `/metrics` dan `/healthz`), module `github.com/lathief/AlurJet` |
 
-## Batasan yang diketahui (calon ADR-010)
+## Batasan yang diketahui (calon ADR-011)
 
 - Tidak ada lock row flow pada ingest (kuota lunak). Kuota dapat terlampaui sebanyak jumlah ingest serentak.
 - Pool worker bersama, sehingga satu flow dengan target lambat dapat menyita slot flow lain.
@@ -153,7 +220,7 @@ Estimasi sekitar 16 minggu solo part-time dan **belum divalidasi**: Fase A 2 har
 
 | Task | Judul | Bukti selesai |
 |---|---|---|
-| 1 | Selaraskan desain dengan keputusan terbaru (ADR-007: PK `BIGINT`, `public_id`, status `pending` tunggal, kuota lunak), tulis batas fencing, jendela dedup, model kapasitas, `.gitattributes`, dan pemetaan ALJ ke Task | DDL baru berjalan pada `mysql:8.4` sekali pakai, state machine di desain diperbarui, 0 tautan rusak, variabel `.env.example` dan `configuration.md` cocok |
+| 1 | Selaraskan desain dengan keputusan terbaru (ADR-007: PK `BIGINT`, `public_id`, status `pending` tunggal, kuota lunak), tulis batas fencing, jendela dedup, model kapasitas, replay `use_current_flow` (ADR-008), sepuluh pertentangan di bagian review `master`, dan pemetaan ALJ ke Task | DDL baru berjalan pada `mysql:8.4` sekali pakai, state machine di desain diperbarui, 0 tautan rusak, variabel `.env.example` dan `configuration.md` cocok |
 | 2 | README dua bahasa, roadmap v1.0, dan `make docs-check` | `docs-check` lulus dan gagal bila heading atau blok kode salah satu README diubah |
 | 3 | Fondasi, CI (service container `mysql:8.4`, `-race` di Linux), `/healthz`, `/metrics` (listen `0.0.0.0` di kontainer), dukungan `*_FILE` | CI hijau, `/healthz` dan `/metrics` berhasil, konfigurasi salah keluar nonnol tanpa mencetak rahasia |
 | 4 | Migrasi (`alurjet migrate` dengan `go:embed`), Compose (`stop_grace_period` 30 detik, `mem_limit`, `cpus`), Dockerfile non-root, mock receiver | Bootstrap dari volume kosong, startup ulang no-op, migrasi rusak menahan API dan worker, worker berhenti bersih saat `docker compose stop` |
