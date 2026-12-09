@@ -8,12 +8,12 @@ AlurJet adalah proyek open-source berbasis **Go + Fiber + MySQL** untuk menerima
 
 ## Fitur MVP (target v0.1.0)
 
-- Flow linear: `webhook -> validate -> transform -> HTTP request` lewat YAML.
+- Flow linear urutan tetap: `validate? -> transform? -> HTTP POST` lewat YAML.
 - Management API untuk membuat, memperbarui, dan melihat flow.
-- MySQL untuk menyimpan flow, execution sebagai antrean, dan riwayat percobaan.
-- Background worker dengan retry terbatas, DLQ status, dan replay manual.
-- Admin API key dan token webhook unik per flow, dikelola lewat konfigurasi server.
-- JSON logs, Swagger API docs, unit/integration tests, Docker Compose.
+- MySQL untuk menyimpan flow, execution sebagai antrean (`SKIP LOCKED`), riwayat percobaan, dan retensi data terminal (default 14 hari).
+- Background worker dengan retry terbatas (jitter & `Retry-After`), DLQ status, dan replay manual (termasuk opsi `use_current_flow=true`).
+- Admin API key dan token webhook unik per flow, dikelola lewat konfigurasi server (mendukung `*_FILE`).
+- JSON logs (`slog` + `X-Request-ID`), Prometheus `/metrics`, kontrak OpenAPI statis (`docs/openapi.yaml`), unit/integration tests, Docker Compose.
 
 **Belum termasuk:** visual builder, Kafka/NATS, multi-tenant, RBAC, plugin SDK, distributed tracing, dan connector selain HTTP.
 
@@ -64,7 +64,7 @@ Mulai dari [indeks dokumentasi](docs/README.md) untuk melihat panduan integrasi,
 
 - Go, Fiber (HTTP controller), Clean Architecture pragmatis: **Controller -> Usecase -> Repository**.
 - MySQL (flow storage dan durable queue sederhana).
-- `slog` untuk logging; Swaggo untuk Swagger UI.
+- `slog` (JSON + `request_id`) dan Prometheus `/metrics` untuk observabilitas; kontrak OpenAPI statis (`docs/openapi.yaml`).
 - Docker Compose untuk demo lokal; `go test` untuk testing.
 
 ## Batasan penting
@@ -73,6 +73,7 @@ Mulai dari [indeks dokumentasi](docs/README.md) untuk melihat panduan integrasi,
 - `202 Accepted` berarti **berhasil disimpan**, belum tentu sudah terkirim ke target.
 - Flow hanya step berurutan; belum ada percabangan/loop.
 - Header autentikasi ke target didukung lewat `headers` dengan placeholder `${ALURJET_FLOW_*}`. Nilainya dibaca dari environment worker saat dispatch dan tidak disimpan di database.
+- Kontrak inbound v0.1.0 mewajibkan header `X-Webhook-Token` dan `X-Event-ID` (penyedia seperti GitHub/Stripe didukung mulai v0.2.0). Jendela deduplikasi sama dengan masa retensi (default 14 hari).
 - Jangan gunakan untuk payload sensitif/production sebelum security, backup, dan load tests selesai.
 
 ## Kontribusi dan lisensi

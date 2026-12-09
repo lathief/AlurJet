@@ -74,6 +74,16 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** aturan prioritas di `AGENTS.md` masih menyebut desain di atas ADR, bertentangan dengan `implementation-plan.md`. Belum diubah karena di luar lingkup pekerjaan ini.
 - **Tugas berikutnya:** balik aturan prioritas di `AGENTS.md`, lalu Task 1 pada [rencana 25 task](review-multi-peran.md#rencana-25-task).
 
+## 2026-12-09 — Penyelarasan pra-implementasi (Task 1 & ADR-009)
+
+- **Tujuan dan status:** selesai (docs-only). Menutup seluruh temuan audit pra-implementasi (Principal, Backend, DevOps), membalik aturan prioritas di `AGENTS.md` (ADR di atas desain), mencatat [ADR-009](decisions.md), dan menyelaraskan seluruh dokumen utama terhadap ADR-007, ADR-008, dan ADR-009.
+- **Berkas:** branch `docs/pre-dev-spec-refinement` (dari `master` di commit `3dea359`). Diubah: `AGENTS.md`, `SYSTEM_DESIGN.md`, `ROADMAP.md`, `README.md`, `.env.example`, `docs/README.md`, `docs/ai/{decisions,implementation-plan,review-multi-peran,verification,worklog}.md`, `docs/reference/{database,configuration,api,errors}.md`, `docs/guides/{flow-configuration,sending-webhooks,tracking-executions}.md`, `docs/getting-started/{development,quickstart}.md`, `docs/operations/{deployment,monitoring,security,troubleshooting}.md`, dan `docs/faq.md`.
+- **Perintah yang dijalankan dan hasil:** verifikasi tautan relatif Markdown, validasi sintaks diagram Mermaid, dan pencocokan variabel `.env.example` terhadap `configuration.md` (lihat laporan PR).
+- **Pemeriksaan tertunda:** DDL v2 pada `docs/reference/database.md` (PK `BIGINT` + `public_id`, 4 status, indeks baru, `ON DELETE`) belum dijalankan pada instance `mysql:8.4` karena perubahan ini murni dokumentasi; verifikasi runtime dijadwalkan sebagai langkah pertama ALJ-02 sebelum migrasi dikunci.
+- **Keputusan yang berubah:** [ADR-009](decisions.md) ditambahkan; [ADR-007](decisions.md) dan [ADR-008](decisions.md) berstatus diterapkan di desain.
+- **Risiko terbuka:** `docs/openapi.yaml`, `go.mod`, `Dockerfile`, `docker-compose.yml`, dan `migrations/` belum dibuat (dimulai pada ALJ-01 dan ALJ-02).
+- **Tugas berikutnya:** merge PR `docs/pre-dev-spec-refinement`, lalu mulai [ALJ-01](implementation-plan.md) (fondasi Go, konfigurasi, `/healthz`, `/metrics`, `X-Request-ID`, CI).
+
 ## Format entri
 
 ```text

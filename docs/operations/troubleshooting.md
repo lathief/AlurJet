@@ -27,9 +27,9 @@ docker compose logs --tail=100 worker
 | `VALIDATION_FAILED` atau `MAPPING_PATH_NOT_FOUND` | Payload tidak memuat field yang dibutuhkan flow | Perbaiki data dan kirim event baru dengan `X-Event-ID` baru. Replay memakai payload yang sama sehingga hasilnya tetap gagal |
 | `/healthz` mengembalikan `503` | Database tidak dapat dijangkau | Periksa MySQL dan kredensial `ALURJET_MYSQL_*` |
 | `429 FLOW_CAPACITY_EXCEEDED` | Execution aktif flow mencapai `ALURJET_MAX_ACTIVE_PER_FLOW` | Periksa target yang lambat atau offline. Ulangi request yang sama setelah `Retry-After` |
-| Webhook `202` tapi status terus `pending` | Worker mati atau koneksi MySQL gagal | `docker compose ps` dan log worker |
-| Status `retry_scheduled` | Target timeout, 408, 429, 5xx, atau lease attempt habis | Cek target API, URL, DNS, dan log dengan `execution_id` |
-| Status `dead_letter` | Validation error atau retry habis | Periksa riwayat attempt. Replay setelah target pulih, atau kirim event baru jika perlu memperbaiki data/flow |
+| Webhook `202` tapi status terus `pending` | Worker mati, koneksi MySQL gagal, atau execution sedang menunggu jadwal retry (`attempts > 0` tampil sebagai `retry_scheduled` di API) | `docker compose ps`, cek `/metrics` (`alurjet_oldest_ready_age_seconds`), dan log worker |
+| Status `retry_scheduled` (status turunan dari `pending` + `attempts > 0`) | Target timeout, 408, 429, 5xx, atau lease attempt habis | Cek target API, URL, DNS, dan log dengan `execution_id` |
+| Status `dead_letter` | Validation error atau retry habis | Periksa riwayat attempt. Replay setelah target pulih, atau perbarui flow lalu replay dengan `?use_current_flow=true` ([ADR-008](../ai/decisions.md)) |
 | Flow benar tapi target tidak dihubungi | Host tidak diizinkan / resolusi URL salah | Cek origin snapshot, `ALURJET_ALLOWED_ORIGINS`, dan pengecualian `ALURJET_DEV_PRIVATE_ORIGIN` di profil demo |
 | Event dikirim ulang tetapi tidak ada execution baru | `X-Event-ID` sama untuk flow yang sama | Gunakan ID baru hanya untuk event baru, bukan retry event lama |
 | Worker crash saat berjalan | Lease belum expired | Periksa recovery. Attempt lama harus menjadi `lease_expired`; jika itu attempt terakhir, execution harus menjadi `dead_letter` |

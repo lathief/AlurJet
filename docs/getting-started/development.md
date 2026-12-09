@@ -57,6 +57,6 @@ Aturan lengkap ada di [AGENTS.md](../../AGENTS.md). Ringkasnya:
 
 - **Graceful shutdown:** SIGTERM menghentikan polling baru, menunggu attempt aktif sampai `ALURJET_SHUTDOWN_TIMEOUT`, lalu keluar. Attempt yang tidak selesai dipulihkan oleh recovery lease.
 - **Multi-instance:** beberapa API dan worker aman dijalankan bersamaan karena claim memakai `SKIP LOCKED`. Admin key, token webhook, dan variabel `ALURJET_FLOW_*` dibaca saat startup, jadi perubahan memerlukan restart. API dan worker harus menerima nilai `ALURJET_FLOW_*` yang sama.
-- **Health:** `GET /healthz` memeriksa database. Worker tidak memiliki healthcheck pada MVP. Periksa `docker compose logs worker` dan execution yang tertahan di `pending`.
+- **Health & metrics:** `GET /healthz` dan `GET /metrics` tersedia pada API maupun worker melalui `ALURJET_METRICS_ADDR` (default `:9090`, dipublikasikan ke `127.0.0.1` di Compose), dan Compose memakai `alurjet healthcheck` untuk kedua service ([ADR-009](../ai/decisions.md)).
 
 [Kembali ke indeks dokumentasi](../README.md)

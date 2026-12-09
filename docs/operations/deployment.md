@@ -5,9 +5,9 @@ Rancangan deployment lokal menjalankan API, worker, MySQL, dan mock receiver lew
 ## Menyiapkan layanan
 
 1. Tetapkan koneksi MySQL, kredensial, timeout worker, dan allowlist sesuai [referensi konfigurasi](../reference/configuration.md). Compose menggunakan sumber kredensial yang sama untuk MySQL, migrator, dan aplikasi.
-2. Tunggu MySQL sehat dan jalankan migrasi yang disertakan rilis. Pada Compose, service `migrate` harus selesai sukses sebelum API dan worker dimulai. Jika gagal, periksa status dan log `migrate` sebelum mengulang startup.
-3. Jalankan mode `alurjet api` dan `alurjet worker`. Lindungi akses API dengan HTTPS di luar demo lokal.
-4. Cek `GET /healthz`, lalu kirim event uji dan verifikasi bahwa execution mencapai `succeeded`. Pemeriksaan API saja belum membuktikan worker memproses antrean.
+2. Tunggu MySQL sehat dan jalankan migrasi yang disertakan rilis (`alurjet migrate`, SQL tertanam via `go:embed`). Pada Compose, service `migrate` memakai image yang sama dan harus selesai sukses sebelum API dan worker dimulai. Jika gagal, periksa status dan log `migrate` sebelum mengulang startup.
+3. Jalankan mode `alurjet api` dan `alurjet worker` (Compose memakai `stop_grace_period: 30s` agar graceful shutdown selesai bersih). Lindungi akses API dengan HTTPS di luar demo lokal.
+4. Cek `GET /healthz` dan `GET /metrics` pada `ALURJET_METRICS_ADDR` (dipublikasikan ke loopback), lalu kirim event uji dan verifikasi bahwa execution mencapai `succeeded`.
 
 ## Pembaruan
 
@@ -15,7 +15,7 @@ Tinjau migrasi dan siapkan pemulihan database sebelum mengubah schema. Periksa e
 
 ## Backup, restore, dan pertumbuhan data
 
-MVP tidak menghapus data lama. Tabel `executions` menyimpan `payload_json` dan `flow_snapshot` sebagai teks biasa, sehingga ukurannya tumbuh seiring jumlah event dan payload dapat memuat data pribadi. Buat backup logis sebelum pembaruan dan secara berkala, misalnya `mysqldump --single-transaction --routines alurjet > alurjet.sql`, lalu uji restore pada instance terpisah. Simpan berkas backup dengan kontrol akses yang sama seperti database. Rencana retensi ada di [backlog pasca-MVP](../post-mvp.md). Skema lengkap ada di [referensi database](../reference/database.md).
+Worker menjalankan pembersihan retensi bertahap untuk execution terminal (`succeeded`, `dead_letter`) yang lebih tua dari `ALURJET_RETENTION_DAYS` (default 14 hari; `0` menonaktifkan) ([ADR-009](../ai/decisions.md)). Tabel `executions` menyimpan `payload_json` dan `flow_snapshot` sebagai teks biasa, sehingga ukuran tabel bergantung pada volume event selama jendela retensi dan payload dapat memuat data pribadi. Buat backup logis sebelum pembaruan dan secara berkala (misalnya `mysqldump --single-transaction --routines alurjet > alurjet.sql`; perhatikan dampak read view panjang pada beban tinggi), lalu uji restore pada instance terpisah. Simpan berkas backup dengan kontrol akses yang sama seperti database. Skema lengkap ada di [referensi database](../reference/database.md).
 
 ## Beberapa instance dan restart
 
