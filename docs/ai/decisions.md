@@ -13,9 +13,10 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 | 003 | Header target lewat template dengan resolusi saat dispatch | Diterima |
 | 004 | Skema ID dan collation | Digantikan oleh ADR-007 |
 | 005 | Toolchain dan versi | Diterima |
-| 006 | Penyederhanaan M2 dan module path | Diterima |
-| 007 | Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal | Diterima, belum diterapkan di desain (Task 1) |
-| 008 | Replay dengan flow terkini (`use_current_flow`) | Diterima, belum diterapkan di desain (Task 1) |
+| 006 | Penyederhanaan M2 dan module path | Diterima (bagian healthcheck worker digantikan ADR-009) |
+| 007 | Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal | Diterima |
+| 008 | Replay dengan flow terkini (`use_current_flow`) | Diterima |
+| 009 | Operabilitas & penyederhanaan v0.1.0 (metrik, worker port, `alurjet migrate`, retensi, DSL 1+1+1, OpenAPI, `X-Request-ID`, `Retry-After` cap) | Diterima |
 
 ## ADR-001 — Kontrak inti blueprint
 
@@ -88,7 +89,7 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 
 ## ADR-007 — Skema antrean: PK `BIGINT`, `public_id`, dan status `pending` tunggal
 
-- **Status:** Diterima. **Tanggal:** 2026-11-26. Menggantikan ADR-004 dan bagian "kuota per flow ketat" pada ADR-001. **Belum diterapkan** di `SYSTEM_DESIGN.md`, `database.md`, dan `api.md`. Penerapannya adalah Task 1 pada [review multi-peran](review-multi-peran.md#rencana-25-task), dan DDL baru harus dijalankan ulang pada MySQL 8.4 sebelum menjadi migrasi.
+- **Status:** Diterima. **Tanggal:** 2026-11-26 (diselaraskan ke desain 2026-12-09). Menggantikan ADR-004 dan bagian "kuota per flow ketat" pada ADR-001. DDL baru harus diverifikasi pada MySQL 8.4 sebelum menjadi migrasi di ALJ-02.
 - **Konteks:**
   - PK UUID v4 `CHAR(36)` memecah halaman clustered index dan membuat setiap indeks sekunder membawa 36 byte.
   - Query claim `status IN ('pending','retry_scheduled') ORDER BY available_at, id` pada indeks `(status, available_at, id)` kemungkinan memecah scan menjadi dua rentang dan memicu filesort. Hal ini belum diukur.
@@ -114,7 +115,7 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
 
 ## ADR-008 — Replay dengan flow terkini (`use_current_flow`)
 
-- **Status:** Diterima. **Tanggal:** 2026-11-26. Mengubah satu baris pada ADR-001 ("Replay mempertahankan snapshot dan outbound key asal") menjadi default, bukan satu-satunya perilaku. **Belum diterapkan** di `SYSTEM_DESIGN.md` (bagian Replay), `api.md`, `verification.md`, dan `quickstart.md`. Penerapannya adalah Task 1.
+- **Status:** Diterima. **Tanggal:** 2026-11-26 (diselaraskan ke desain 2026-12-09). Mengubah satu baris pada ADR-001 ("Replay mempertahankan snapshot dan outbound key asal") menjadi default, bukan satu-satunya perilaku.
 - **Konteks:** Penyebab dead-letter yang paling umum adalah URL atau konfigurasi target yang salah. Replay memakai snapshot lama, sehingga memperbaiki flow tidak membantu. Pengguna juga tidak punya event asli untuk dikirim ulang, karena event itu berasal dari aplikasi pengirim.
 - **Keputusan:**
   - `POST /api/v1/executions/{id}/replay` menerima query `use_current_flow` (`true` atau `false`, default `false`).
@@ -132,3 +133,25 @@ Format: **Status**, **Tanggal**, **Konteks**, **Keputusan**, **Alternatif**, **K
   - Flow terkini bisa tidak kompatibel dengan payload lama (misalnya field `required` baru). Hasilnya `VALIDATION_FAILED` dan `dead_letter` lagi. Ini diterima.
   - Tes yang perlu ditambah di `verification.md`: replay default memakai snapshot lama, `use_current_flow=true` memakai snapshot baru, dan key yang sama dengan nilai flag berbeda mengembalikan replay pertama.
   - `quickstart.md` dan `tracking-executions.md` perlu menjelaskan kapan memakai flag ini.
+
+## ADR-009 — Operabilitas, penyederhanaan DSL/API, dan kontrak v0.1.0
+
+- **Status:** Diterima. **Tanggal:** 2026-12-09. Menggantikan bagian "worker tanpa port/healthcheck" pada [ADR-006](#adr-006--penyederhanaan-m2-dan-module-path) dan bagian "retensi ditunda" pada [ADR-002](#adr-002--paket-hemat-pemangkasan-cakupan).
+- **Konteks:** Review desain pra-implementasi menemukan inkonsistensi antara blueprint awal dengan keputusan review lanjutan, serta celah operasional (worker tanpa metrik/healthcheck, risiko `Retry-After` tak terbatas, Swaggo rawan menyimpang, rantai banyak `transform` menambah kerumitan tanpa manfaat demo, dan korelasi log belum memiliki `request_id`).
+- **Keputusan:**
+  - **Observabilitas & port worker:** API dan worker sama-sama mengekspos `/metrics` (Prometheus, tanpa label `slug` ber-kardinalitas tinggi) dan `/healthz` pada `ALURJET_METRICS_ADDR` (default `:9090`, listen `0.0.0.0` di dalam kontainer, dipublikasikan ke `127.0.0.1` pada Compose). Tambahkan subcommand `alurjet healthcheck` agar image non-root tanpa shell tetap dapat diperiksa Compose.
+  - **Migrasi satu image:** Tambahkan subcommand `alurjet migrate` yang menanamkan SQL migrasi dengan `go:embed`. Service `migrate` Compose memakai image yang sama dengan API dan worker.
+  - **Retry, jitter, dan `Retry-After`:** Terapkan jitter ±20% (sumber acak dapat disuntik untuk tes deterministik) pada backoff eksponensial. Hormati header `Retry-After` dari target pada respons `429` dan `503` (format detik atau HTTP-date), dengan **cap maksimum `60s`** (nilai tidak valid/negatif kembali ke backoff standar) agar target bermasalah tidak menahan kuota aktif flow berlama-lama.
+  - **Retensi sederhana:** Worker menghapus execution terminal (`succeeded`, `dead_letter`) lebih tua dari `ALURJET_RETENTION_DAYS` (default `14`, `0` menonaktifkan) secara bertahap. Jendela deduplikasi webhook sama dengan masa retensi.
+  - **Penyederhanaan DSL:** Flow dibatasi maksimal **1 `validate` → 1 `transform` → 1 `http`** dalam urutan tetap. Validasi `required` tetap asinkron di worker (`202` saat ingest → `dead_letter`).
+  - **Kontrak API tunggal:** Gunakan satu berkas OpenAPI statis (`docs/openapi.yaml`) sebagai sumber kebenaran kontrak HTTP, tanpa anotasi Swaggo.
+  - **Pengecualian SSRF dev:** Pertahankan `ALURJET_DEV_PRIVATE_ORIGIN` (satu origin eksplisit di allowlist, default kosong) daripada boolean flag global.
+  - **Korelasi request sejak M0:** Pasang middleware `X-Request-ID` (bawaan Fiber) sejak M0 dan sertakan `request_id` di log JSON `slog`.
+  - **Keamanan & batas kontrak tambahan:** Replay v0.1.0 hanya mempertahankan outbound key asal (tanpa opsi key baru dulu). Filter `GET /api/v1/executions?flow=tidak-ada` mengembalikan `200` dengan `data: []`. Dukung konvensi `*_FILE` untuk membaca secret dari file (Docker secrets). Batasi kedalaman nesting JSON webhook maksimal 64 level.
+- **Alternatif:**
+  - Mempertahankan Swaggo dan 1–10 step bebas (ditolak: biaya pemeliharaan dan edge case tidak sebanding untuk v0.1.0).
+  - Validasi `required` sinkron saat ingest `422` (ditolak: pengirim webhook sering membuang event saat `4xx`, sedangkan `202` + `dead_letter` + replay `use_current_flow=true` lebih aman).
+  - Boolean flag `ALLOW_PRIVATE_IPS` untuk demo (ditolak: risiko SSRF luas bila lupa dimatikan).
+- **Konsekuensi:**
+  - `go.mod` menambah satu dependency ringan untuk metrik Prometheus (`github.com/prometheus/client_golang`).
+  - Batasan yang diketahui tetap dicatat eksplisit di desain: kuota per flow lunak, pool worker bersama (tanpa isolasi fairness per flow), urutan eksekusi tidak dijamin, delivery at-least-once, fencing token melindungi state DB bukan efek samping target, jendela dedup = masa retensi, dan replay dengan outbound key asal dapat menerima respons cache dari target.

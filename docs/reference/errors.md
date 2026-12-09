@@ -14,10 +14,11 @@
 
 | HTTP | Kode | Kapan terjadi |
 |---|---|---|
-| 400 | `INVALID_JSON` | Body webhook bukan satu objek JSON UTF-8, atau nama field berulang pada objek mana pun |
+| 400 | `INVALID_JSON` | Body webhook bukan satu objek JSON UTF-8, nesting melebihi 64 level, atau nama field berulang pada objek mana pun |
 | 400 | `INVALID_YAML` | Body flow tidak dapat diparse sebagai YAML |
 | 400 | `INVALID_EVENT_ID` | `X-Event-ID` hilang atau bukan 1–128 karakter ASCII tercetak tanpa spasi |
 | 400 | `INVALID_IDEMPOTENCY_KEY` | `Idempotency-Key` replay hilang atau formatnya sama seperti aturan event ID |
+| 400 | `INVALID_PARAMETER` | Query parameter tidak valid (`page < 1`, `limit` di luar `1`–`100`, `status` tak dikenal, `use_current_flow` bukan boolean) atau path `{id}` bukan UUID valid |
 | 401 | `UNAUTHORIZED` | Admin key atau webhook token salah, atau slug webhook tanpa binding token. Pesan sama untuk semua sebab |
 | 404 | `FLOW_NOT_FOUND` | Slug flow tidak ada (setelah token webhook valid, atau pada `GET`/`PUT` flow) |
 | 404 | `EXECUTION_NOT_FOUND` | ID execution tidak ada |
@@ -25,7 +26,7 @@
 | 409 | `EVENT_ID_CONFLICT` | Event ID sama dengan byte body berbeda pada flow yang sama |
 | 409 | `REPLAY_NOT_ALLOWED` | Execution sumber replay belum berstatus `dead_letter` |
 | 413 | `PAYLOAD_TOO_LARGE` | Body melebihi `ALURJET_MAX_PAYLOAD_BYTES` (webhook) atau `ALURJET_MAX_FLOW_YAML_BYTES` (flow) |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | `Content-Type` bukan `application/json` (webhook) atau `application/yaml` (flow) |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Media type `Content-Type` bukan `application/json` (webhook) atau `application/yaml` (flow), atau menyertakan charset selain `utf-8` |
 | 422 | `INVALID_FLOW` | YAML valid tetapi melanggar DSL, atau slug di body berbeda dari URL pada `PUT` |
 | 429 | `FLOW_CAPACITY_EXCEEDED` | Kuota execution aktif flow tercapai. Respons memuat `Retry-After: 5` |
 | 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |
@@ -62,12 +63,12 @@ Kode ini muncul di `attempt_history[].error_code`, `last_error`, dan log. Kolom 
 | `OUTBOUND_PAYLOAD_TOO_LARGE` | Permanen | Body JSON final melebihi `ALURJET_MAX_OUTBOUND_BYTES`. Tanpa DNS atau koneksi |
 | `HEADER_RESOLVE_FAILED` | Permanen | Variabel `ALURJET_FLOW_*` pada `headers` hilang atau kosong saat dispatch |
 | `ORIGIN_NOT_ALLOWED` | Permanen | Origin target tidak ada di `ALURJET_ALLOWED_ORIGINS` pada kebijakan aktif |
-| `IP_NOT_ALLOWED` | Permanen | IP hasil resolusi ditolak, atau DNS mengembalikan kombinasi diizinkan dan dilarang |
+| `IP_NOT_ALLOWED` | Permanen | Alamat IP yang akan dihubungi saat dial ditolak oleh daftar CIDR (private/loopback/link-local/CGNAT/multicast/reserved, lihat [ADR-006](../ai/decisions.md)) |
 | `REDIRECT_REJECTED` | Permanen | Target membalas redirect. Redirect tidak diikuti |
 | `TLS_ERROR` | Permanen | Verifikasi TLS gagal |
 | `TARGET_STATUS_REJECTED` | Permanen | Status HTTP di luar `2xx`, `408`, `429`, dan `5xx` |
-| `TARGET_STATUS_RETRYABLE` | Retryable | Status `408`, `429`, atau `5xx` |
-| `TARGET_TIMEOUT` | Retryable | Timeout step atau anggaran attempt habis |
+| `TARGET_STATUS_RETRYABLE` | Retryable | Status `408`, `429`, atau `5xx` (pada `429`/`503`, hormati `Retry-After` dengan cap `60s`) |
+| `TARGET_TIMEOUT` | Retryable | Timeout step atau anggaran attempt habis (termasuk bila sisa anggaran ≤ 0 tepat setelah claim commit) |
 | `TRANSPORT_ERROR` | Retryable | Kegagalan koneksi sementara. Termasuk header respons melebihi batas bila diklasifikasikan sebagai transport |
 | `LEASE_EXPIRED` | Retryable | Worker berhenti sebelum finalisasi. Recovery menutup attempt dengan status `lease_expired` |
 

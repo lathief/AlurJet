@@ -14,7 +14,7 @@ AlurJet membandingkan byte body untuk event ID yang sama dalam satu flow. Kirim 
 
 ## Apa yang terjadi jika flow diubah sebelum replay?
 
-Replay menggunakan payload, snapshot flow, dan outbound idempotency key dari execution asal. Perubahan flow berlaku untuk event baru. Lihat [API replay](reference/api.md#replay).
+Replay default menggunakan payload, snapshot flow, dan outbound idempotency key dari execution asal. Jika ingin memakai definisi flow terbaru setelah memperbaiki URL/konfigurasi target, kirim `?use_current_flow=true` pada endpoint replay ([ADR-008](ai/decisions.md)). Perubahan flow tetap otomatis berlaku untuk event baru. Lihat [API replay](reference/api.md#replay).
 
 ## Apakah target bisa menerima POST lebih dari sekali?
 

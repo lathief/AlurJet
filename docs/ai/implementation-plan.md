@@ -20,13 +20,13 @@ Ambil satu kartu pada satu waktu. Cocokkan implementasi dengan [desain sistem](.
 | ALJ-07 | 8 | Worker dan claim pada alur tipis |
 | ALJ-08 | 10 | Recovery. Task 10 juga memuat replay dan retensi |
 
-Isi kartu di bawah masih memakai istilah lama (`retry_scheduled` sebagai status tersimpan, kuota dengan lock row flow, banyak step `transform`). [ADR-007](decisions.md) dan Task 1 menyelaraskannya. Jika kartu bertentangan dengan ADR-007, ADR yang berlaku.
+Isi kartu di bawah telah diselaraskan dengan [ADR-007](decisions.md), [ADR-008](decisions.md), dan [ADR-009](decisions.md). Jika terdapat perbedaan detail, urutan prioritas di [AGENTS.md](../../AGENTS.md#prioritas-dokumen) (ADR di atas desain) yang berlaku.
 
 ## Status kartu
 
 | Kartu | Milestone | Judul | Status |
 |---|---|---|---|
-| ALJ-00 | Pra-M0 | Penutupan celah dokumen | Selesai. DDL terverifikasi pada MySQL 8.4.13 (lihat [worklog](worklog.md)) |
+| ALJ-00 | Pra-M0 | Penutupan celah dokumen & penyelarasan ADR-007/008/009 (Task 1) | Selesai (DDL v2 menunggu verifikasi MySQL 8.4 di ALJ-02) |
 | ALJ-01 | M0 | Fondasi Go, konfigurasi, dan `/healthz` | Direncanakan |
 | ALJ-02 | M0 | Migrasi, Compose, dan mock receiver | Direncanakan |
 | ALJ-03 | M1 | Parser DSL dan engine `validate`/`transform` | Direncanakan |
@@ -46,7 +46,7 @@ Status yang valid: `Direncanakan`, `Dikerjakan`, `Selesai`, `Diblokir`. Ubah men
 ## ALJ-01 — Fondasi Go, konfigurasi, dan `/healthz`
 
 - **Prasyarat:** ALJ-00, Go 1.23+.
-- **Cakupan:** modul Go `github.com/lathief/AlurJet` (Go 1.23.1 terpasang di mesin pengembangan), `cmd/alurjet` dengan subcommand `api` dan `worker`, `internal/config` dengan validasi startup (nilai positif, `0 < attempt_timeout < lease`, secret minimal 32 karakter, token unik, admin key berbeda dari token webhook), `slog` JSON, Fiber v2 dengan error envelope, `GET /healthz` yang memeriksa DB, manual DI, dan graceful shutdown. Tambahkan `Makefile` dan `.golangci.yml`.
+- **Cakupan:** modul Go `github.com/lathief/AlurJet` (Go 1.23.1 terpasang di mesin pengembangan), `cmd/alurjet` dengan subcommand `api`, `worker`, `migrate`, dan `healthcheck`, `internal/config` dengan validasi startup (nilai positif, `0 < attempt_timeout < lease`, `shutdown_timeout >= attempt_timeout + 10s`, secret minimal 32 karakter, dukungan `*_FILE`, token unik, admin key berbeda dari token webhook), `slog` JSON + `X-Request-ID`, Fiber v2 dengan error envelope, `GET /healthz` + `GET /metrics` (`ALURJET_METRICS_ADDR`), manual DI, CI awal, dan graceful shutdown. Tambahkan `Makefile` dan `.golangci.yml`.
 - **Selesai ketika:** `gofmt`, `golangci-lint`, dan `go test ./...` lulus. Konfigurasi tidak valid keluar nonnol tanpa mencetak nilai rahasia. Ada satu contoh unit test usecase.
 - **Tugas terpisah:** migrasi, Compose, import flow, ingest, dan worker.
 
@@ -71,7 +71,7 @@ Status yang valid: `Direncanakan`, `Dikerjakan`, `Selesai`, `Diblokir`. Ubah men
 ## ALJ-05 — Ingest webhook, dedup, dan kuota
 
 - **Prasyarat:** ALJ-04.
-- **Cakupan:** middleware token terikat slug, validasi urutan sesuai [errors.md](../reference/errors.md#urutan-validasi-webhook), detektor nama field berulang, hash dari byte asli, transaksi `READ COMMITTED` dengan lock flow, dedup, kuota `ALURJET_MAX_ACTIVE_PER_FLOW`, dan insert `pending` dengan `available_at` dari MySQL.
+- **Cakupan:** middleware token terikat slug, validasi urutan sesuai [errors.md](../reference/errors.md#urutan-validasi-webhook), detektor nama field berulang (dengan fuzz test dan batas nesting JSON 64), hash dari byte asli, transaksi `READ COMMITTED` tanpa lock row flow (kuota lunak `ALURJET_MAX_ACTIVE_PER_FLOW`, [ADR-007](decisions.md)), dedup, dan insert `pending` (`public_id` UUID) dengan `available_at` dari MySQL.
 - **Selesai ketika:** request identik mengembalikan ID yang sama. ID sama dengan byte body berbeda menghasilkan `409`. JSON dengan nama field berulang menghasilkan `400` tanpa insert. Kuota penuh menghasilkan `429` sementara dedup tetap `202`. Ingest serentak menghasilkan satu baris. Execution baru dapat diklaim pada polling pertama setelah commit.
 
 ## ALJ-06 — Konektor HTTP outbound

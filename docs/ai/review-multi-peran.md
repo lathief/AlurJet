@@ -1,6 +1,6 @@
 # Review multi-peran AlurJet
 
-> **Status:** hasil review tanggal 2026-11-26. Perubahan yang diusulkan di dokumen ini **belum diterapkan** pada desain (`SYSTEM_DESIGN.md`), skema (`database.md`), kontrak API (`api.md`), `AGENTS.md`, `.env.example`, maupun kode. Penerapannya dimulai dari Task 1 pada [rencana 25 task](#rencana-25-task). Dokumen ini menyempurnakan [review portofolio](review-portofolio.md). Jika keduanya bertentangan, dokumen ini yang berlaku.
+> **Status:** hasil review tanggal 2026-11-26. Penyelarasan desain v0.1.0 (Task 1, termasuk ADR-007, ADR-008, ADR-009, dan aturan prioritas `AGENTS.md`) telah **diterapkan** pada dokumen utama pada 2026-12-09 (branch `docs/pre-dev-spec-refinement`). Verifikasi runtime DDL v2 pada MySQL 8.4 dan implementasi kode dimulai dari ALJ-01 / Task 3. Dokumen ini menyempurnakan [review portofolio](review-portofolio.md). Jika keduanya bertentangan, dokumen ini yang berlaku.
 
 ## Tujuan dan sudut pandang
 
@@ -167,11 +167,11 @@ Semua baris berstatus **belum diselesaikan** dan dikerjakan di Task 1, kecuali b
 | # | Tindakan | Status |
 |---|---|---|
 | 1 | `.gitignore` dan `.gitattributes` | Selesai (branch `docs/catat-review-master`) |
-| 2 | Keputusan replay dengan flow terkini | Selesai di [ADR-008](decisions.md). Penerapan di `api.md` dan desain ada di Task 1 |
-| 3 | Balik aturan prioritas di `AGENTS.md` (ADR di atas desain) | Belum |
-| 4 | Task 1: selaraskan sepuluh pertentangan dan jalankan DDL baru di MySQL 8.4 | Belum |
-| 5 | Putuskan keputusan terbuka yang tersisa | Belum |
-| 6 | Mulai ALJ-01 | Menunggu 3–5 |
+| 2 | Keputusan replay dengan flow terkini | Selesai di [ADR-008](decisions.md) dan diselaraskan ke desain/API |
+| 3 | Balik aturan prioritas di `AGENTS.md` (ADR di atas desain) | Selesai (`docs/pre-dev-spec-refinement`) |
+| 4 | Task 1: selaraskan sepuluh pertentangan & ADR-009 | Selesai (`docs/pre-dev-spec-refinement`); DDL v2 menunggu uji `mysql:8.4` saat ALJ-02 |
+| 5 | Putuskan keputusan terbuka yang tersisa | Selesai di [ADR-009](decisions.md) |
+| 6 | Mulai ALJ-01 | Siap dimulai setelah PR dokumen di-merge |
 
 ## Keputusan terkini
 

@@ -88,7 +88,7 @@ curl -i -X POST "http://localhost:8080/api/v1/executions/${EXECUTION_ID}/replay"
   -H 'Idempotency-Key: demo-replay-001'
 ```
 
-Respons `202` berisi ID baru dan `replayed_from_id`. Gunakan key request yang sama bila respons replay hilang. Execution replay meneruskan outbound key dari execution asal.
+Respons `202` berisi ID baru dan `replayed_from_id`. Gunakan key request yang sama bila respons replay hilang. Execution replay meneruskan outbound key dari execution asal. Jika dead-letter disebabkan URL atau konfigurasi flow yang salah, perbarui flow terlebih dahulu lalu tambahkan `?use_current_flow=true` pada URL replay ([ADR-008](../ai/decisions.md)).
 
 ## 7. Stop environment
 

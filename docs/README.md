@@ -48,13 +48,13 @@ AlurJet menerima webhook, memvalidasi dan memetakan JSON, lalu mengirim hasilnya
 - Gunakan `localhost:8080` untuk demo lokal dan HTTPS untuk akses lewat jaringan.
 - Jalankan contoh terminal dari root proyek. Isi placeholder dan variabel menggunakan nilai lingkungan Anda.
 - `202 Accepted` menunjukkan execution sudah tersimpan. Periksa detail execution untuk melihat hasil pengiriman.
-- Swagger UI direncanakan untuk mode pengembangan di `/swagger/index.html`.
+- Kontrak API HTTP tunggal direncanakan di `docs/openapi.yaml` (tanpa Swaggo, lihat [ADR-009](ai/decisions.md)).
 
 ## Pemeliharaan dokumentasi
 
 | Perubahan | Dokumen terkait |
 |---|---|
-| Endpoint, autentikasi, atau status HTTP | [API HTTP](reference/api.md), [autentikasi](guides/authentication.md), [error HTTP](reference/errors.md), serta anotasi Swaggo |
+| Endpoint, autentikasi, atau status HTTP | [API HTTP](reference/api.md), [autentikasi](guides/authentication.md), [error HTTP](reference/errors.md), serta `docs/openapi.yaml` |
 | DSL, payload, atau snapshot | [Konfigurasi flow](guides/flow-configuration.md), [webhook](guides/sending-webhooks.md), dan [contoh integrasi](examples/order-webhook.md) |
 | Retry, replay, atau recovery | [Pelacakan execution](guides/tracking-executions.md), [pemantauan](operations/monitoring.md), dan [pemecahan masalah](operations/troubleshooting.md) |
 | Variabel lingkungan atau deployment | [Konfigurasi lingkungan](reference/configuration.md), [deployment](operations/deployment.md), dan [keamanan](operations/security.md) |
