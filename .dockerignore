@@ -1,0 +1,16 @@
+.git/
+.github/
+.kiro/
+.env
+.env.*
+!.env.example
+bin/
+dist/
+docs/
+*.test
+*.out
+README.md
+ROADMAP.md
+SYSTEM_DESIGN.md
+CHANGELOG.md
+AGENTS.md
