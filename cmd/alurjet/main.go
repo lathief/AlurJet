@@ -19,6 +19,7 @@ import (
 	mysqlrepo "github.com/lathief/AlurJet/internal/repositories/mysql"
 	"github.com/lathief/AlurJet/internal/usecases"
 	"github.com/lathief/AlurJet/internal/worker"
+	"github.com/lathief/AlurJet/migrations"
 )
 
 func main() {
@@ -186,7 +187,26 @@ func runWorker() error {
 }
 
 func runMigrate() error {
-	return errors.New("embedded migrations are wired in ALJ-02")
+	cfg, err := config.LoadMySQL()
+	if err != nil {
+		return fmt.Errorf("invalid mysql configuration: %w", err)
+	}
+	logger := newLogger(slog.LevelInfo)
+	logger.Info("starting database migration",
+		"event", "migrate_started",
+		"host", cfg.Host,
+		"port", cfg.Port,
+		"database", cfg.Database,
+	)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	if err := mysqlrepo.RunMigrations(ctx, cfg, migrations.FS); err != nil {
+		return err
+	}
+	logger.Info("database migration completed", "event", "migrate_completed")
+	return nil
 }
 
 func runHealthcheck(args []string) error {
