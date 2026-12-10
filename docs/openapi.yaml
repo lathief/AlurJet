@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: AlurJet HTTP API
+  version: 0.1.0-m0
+  description: >
+    Single source of truth for the AlurJet HTTP contract (ADR-009).
+    Phase M0 exposes /healthz (and /metrics on ALURJET_METRICS_ADDR);
+    flow management (M1), webhook ingest (M2), and execution/replay endpoints (M3)
+    are added incrementally per ROADMAP.md.
+servers:
+  - url: http://localhost:8080
+    description: Local API server
+paths:
+  /healthz:
+    get:
+      summary: Service readiness health check
+      description: Verifies MySQL connectivity and confirms schema_migrations is not dirty.
+      operationId: getHealthz
+      responses:
+        "200":
+          description: Database reachable and migrations clean
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        "503":
+          description: Database unreachable or migration dirty
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+components:
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: INTERNAL_ERROR
+            message:
+              type: string
+              example: database unavailable

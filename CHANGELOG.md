@@ -1,5 +1,13 @@
 # Changelog AlurJet
 
+## Unreleased
+
+### 2026-12-10 — Phase M0: Foundation (`ALJ-01`, `ALJ-02`)
+
+- **Modul & CLI:** Inisialisasi `go.mod` (`github.com/lathief/AlurJet`), subcommand `alurjet api|worker|migrate|healthcheck`, manual DI, dan graceful shutdown (`ALURJET_SHUTDOWN_TIMEOUT`).
+- **Konfigurasi & Observabilitas:** Loader & validator konfigurasi ketat (dukungan `*_FILE`, normalisasi origin, batas secret ≥ 32 karakter), server Fiber v2 dengan `X-Request-ID`, `slog` JSON, amplop error standar, `/healthz` (cek koneksi DB + status `schema_migrations` tidak dirty), dan Prometheus `/metrics` pada `ALURJET_METRICS_ADDR` (`:9090`).
+- **Migrasi & Infrastruktur:** Migrasi SQL tertanam (`go:embed`, `migrations/000001_initial_schema.{up,down}.sql` sesuai DDL v2 ADR-007), tes integrasi MySQL (`tests/integration/migration_test.go`), `cmd/mockapi` (`success`/`fail_once`/`always_fail` + `/_received`), multi-stage distroless non-root `Dockerfile`, `docker-compose.yml` (`mysql:8.4.3`, `stop_grace_period: 30s`), `docker-compose.test.yml`, `Makefile`, `.golangci.yml`, `docs/openapi.yaml` awal, dan GitHub Actions CI.
+
 ## Unreleased — Perubahan blueprint
 
 Entri ini mencatat perubahan dokumen dan kontrak rancangan yang tersedia di folder ini. Status rilis runtime menunggu implementasi dan verifikasi.

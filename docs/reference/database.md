@@ -1,6 +1,6 @@
 # Referensi database
 
-> **Status rancangan (v2 — diselaraskan dengan [ADR-007](../ai/decisions.md) & [ADR-009](../ai/decisions.md)).** DDL v1 sebelumnya telah lulus uji MySQL 8.4.13; DDL v2 di bawah wajib diverifikasi ulang pada `mysql:8.4` sebelum menjadi berkas migrasi di ALJ-02.
+> **Status (v2 — diselaraskan dengan [ADR-007](../ai/decisions.md) & [ADR-009](../ai/decisions.md)).** DDL v2 di bawah telah tertanam di `migrations/000001_initial_schema.up.sql` dan **lulus tes integrasi pada `mysql:8.4.3`** (`TestMigrationsAndDDLConstraints`, lihat [worklog](../ai/worklog.md)).
 
 ## Aturan umum
 

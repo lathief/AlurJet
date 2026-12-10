@@ -84,6 +84,24 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** `docs/openapi.yaml`, `go.mod`, `Dockerfile`, `docker-compose.yml`, dan `migrations/` belum dibuat (dimulai pada ALJ-01 dan ALJ-02).
 - **Tugas berikutnya:** merge PR `docs/pre-dev-spec-refinement`, lalu mulai [ALJ-01](implementation-plan.md) (fondasi Go, konfigurasi, `/healthz`, `/metrics`, `X-Request-ID`, CI).
 
+## 2026-12-10 — Phase M0: Foundation (`ALJ-01`, `ALJ-02`)
+
+- **Tujuan dan status:** selesai di branch `feat/m0-foundation`. Membangun pondasi Go/Fiber, konfigurasi, `/healthz`, `/metrics`, migrasi SQL tertanam DDL v2, mock receiver, Dockerfile/Compose, dan CI.
+- **Berkas:** `go.mod`, `go.sum`, `Makefile`, `.golangci.yml`, `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `docker-compose.test.yml`, `.github/workflows/ci.yml`, `cmd/alurjet/main.go`, `cmd/mockapi/{main,main_test}.go`, `internal/{config,controllers,domain,metrics,repositories/mysql,usecases,worker}/*`, `migrations/{embed.go,000001_initial_schema.up.sql,000001_initial_schema.down.sql}`, `tests/integration/migration_test.go`, `docs/openapi.yaml`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/ai/implementation-plan.md`, dan worklog ini.
+- **Perintah yang dijalankan dan hasil:**
+  - `gofmt -l .`: LULUS (0 berkas tidak terformat).
+  - `go vet ./...` dan `go vet -tags=integration ./tests/integration/...`: LULUS.
+  - `go test -race -count=1 ./...`: LULUS (seluruh 5 paket tes lulus tanpa data race).
+  - `go test -tags=integration -v -race -count=1 ./tests/integration/...` pada `mysql:8.4.3` (`docker-compose.test.yml`): LULUS (`TestMigrationsAndDDLConstraints`, 0.12s — memverifikasi DDL v2, no-op restart, case-sensitive `event_id`, `1062` duplikat, `3819` CHECK 4 status, dan deteksi migrasi dirty).
+  - `go build ./cmd/alurjet` dan `go build ./cmd/mockapi`: LULUS.
+  - `docker compose --env-file .env.example config --quiet` dan `docker compose -f docker-compose.test.yml config --quiet`: LULUS.
+  - Pemeriksaan batas layer (`go list`): `internal/usecases` dan `internal/domain` bersih dari Fiber/MySQL; Fiber hanya di `internal/controllers`.
+  - Pemeriksaan tautan Markdown: 345 tautan, 0 rusak; 32 variabel `.env.example` cocok 100% dengan `configuration.md`.
+- **Pemeriksaan tertunda:** `golangci-lint` lokal belum terpasang (akan berjalan via `golangci/golangci-lint-action@v7` pada GitHub Actions CI); `docker compose up --build -d` penuh (stack 5 kontainer) dapat dijalankan lokal atau dicek saat demo.
+- **Keputusan yang berubah:** tidak ada; mengikuti ADR-005, ADR-007, dan ADR-009.
+- **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
+- **Tugas berikutnya:** merge PR `feat/m0-foundation`, lalu mulai Phase M1 (`ALJ-03`, `ALJ-04` — parser YAML strict, engine `validate`/`transform`, dan CRUD Flow API).
+
 ## Format entri
 
 ```text
