@@ -34,7 +34,8 @@ services:
       target: alurjet
     command: ["migrate"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       mysql:
         condition: service_healthy
@@ -49,7 +50,8 @@ services:
       target: alurjet
     command: ["api"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -58,7 +60,7 @@ services:
       - "127.0.0.1:9090:9090"
     stop_grace_period: 30s
     healthcheck:
-      test: ["/alurjet", "healthcheck"]
+      test: ["CMD", "/alurjet", "healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -73,7 +75,8 @@ services:
       target: alurjet
     command: ["worker"]
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -81,7 +84,7 @@ services:
       - "127.0.0.1:9091:9090"
     stop_grace_period: 30s
     healthcheck:
-      test: ["/alurjet", "healthcheck"]
+      test: ["CMD", "/alurjet", "healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -100,7 +103,7 @@ services:
     ports:
       - "127.0.0.1:${ALURJET_MOCK_PORT:-8081}:${ALURJET_MOCK_PORT:-8081}"
     healthcheck:
-      test: ["/mockapi", "healthcheck"]
+      test: ["CMD", "/mockapi", "healthcheck"]
       interval: 10s
       timeout: 3s
       retries: 5
