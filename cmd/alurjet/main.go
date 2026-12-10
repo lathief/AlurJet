@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -80,7 +81,8 @@ func runAPI() error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	app := controllers.NewServer(logger, healthUC, int(cfg.MaxPayloadBytes))
+	maxBody := int(min(cfg.MaxPayloadBytes, int64(math.MaxInt)))
+	app := controllers.NewServer(logger, healthUC, maxBody)
 
 	errCh := make(chan error, 2)
 	go func() {
@@ -225,8 +227,14 @@ func runHealthcheck(args []string) error {
 		targetURL = "http://127.0.0.1:" + port + "/healthz"
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	if err != nil {
+		return fmt.Errorf("build healthcheck request: %w", err)
+	}
 	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(targetURL)
+	resp, err := client.Do(req) // #nosec G107 -- targetURL is local healthcheck endpoint from operator CLI/env
 	if err != nil {
 		return fmt.Errorf("healthcheck request failed: %w", err)
 	}

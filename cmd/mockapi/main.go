@@ -133,8 +133,15 @@ func main() {
 	}
 
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		hcCtx, hcCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer hcCancel()
+		req, err := http.NewRequestWithContext(hcCtx, http.MethodGet, "http://127.0.0.1:"+port+"/healthz", nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "healthcheck request failed: %v\n", err)
+			os.Exit(1)
+		}
 		client := &http.Client{Timeout: 2 * time.Second}
-		resp, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+		resp, err := client.Do(req) // #nosec G107 -- loopback healthcheck URL from ALURJET_MOCK_PORT
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "healthcheck failed: %v\n", err)
 			os.Exit(1)
