@@ -29,7 +29,7 @@ func TestServer_HealthzAndRequestID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("app.Test failed: %v", err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200, got %d", resp.StatusCode)
@@ -54,7 +54,7 @@ func TestServer_HealthzAndRequestID(t *testing.T) {
 		if err != nil {
 			t.Fatalf("app.Test failed: %v", err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		if resp.StatusCode != http.StatusServiceUnavailable {
 			t.Fatalf("expected 503, got %d", resp.StatusCode)
