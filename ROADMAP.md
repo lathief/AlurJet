@@ -32,14 +32,14 @@ Estimasi total sekitar 16 minggu solo part-time dan belum divalidasi: Fase A 2 h
 
 ## M0 — Foundation
 
-- [ ] `cmd/alurjet` (subcommand `api`, `worker`, `migrate`, `healthcheck`), `internal/controllers`, `internal/usecases`, `internal/repositories/mysql`, `internal/domain`.
-- [ ] Setup Fiber dan Compose dengan sumber konfigurasi MySQL yang sama untuk DB, migrator (`alurjet migrate` via `go:embed`), API, dan worker (`stop_grace_period: 30s`, `mem_limit`/`cpus`, rotasi log). API/worker menunggu migrasi sukses.
-- [ ] Siapkan mock receiver `POST /orders` di jaringan Compose (`127.0.0.1:8081` untuk demo) dengan mode `success`, `fail_once` (500 pertama per outbound key, lalu 200), dan `always_fail`. Mode diatur lewat `ALURJET_MOCK_MODE`. Simpan counter mode `fail_once` selama proses mock hidup.
-- [ ] `GET /healthz`, `GET /metrics` (`ALURJET_METRICS_ADDR`), `X-Request-ID` middleware, JSON error envelope, dan structured logging via `slog`.
-- [ ] Manual dependency injection dan 1 contoh unit test usecase.
-- [ ] Siapkan `README.md`, `.env.example`, dukungan `*_FILE` secrets, CI awal (GitHub Actions dengan `services: mysql:8.4` & `-race`), dan dokumentasi lokal.
-- [ ] Siapkan `Makefile`, `.golangci.yml`, dan `docker-compose.test.yml` sesuai [panduan pengembangan](docs/getting-started/development.md). Validasi konfigurasi saat startup (nilai positif, `0 < attempt_timeout < lease`, `shutdown_timeout >= attempt_timeout + 10s`, secret minimal 32 karakter).
-- [ ] `/healthz` memeriksa DB (`PingContext`), graceful shutdown, dan `alurjet healthcheck` untuk Compose healthcheck pada API dan worker ([ADR-009](docs/ai/decisions.md)).
+- [x] `cmd/alurjet` (subcommand `api`, `worker`, `migrate`, `healthcheck`), `internal/controllers`, `internal/usecases`, `internal/repositories/mysql`, `internal/domain`.
+- [x] Setup Fiber dan Compose dengan sumber konfigurasi MySQL yang sama untuk DB, migrator (`alurjet migrate` via `go:embed`), API, dan worker (`stop_grace_period: 30s`, `mem_limit`/`cpus`, rotasi log). API/worker menunggu migrasi sukses.
+- [x] Siapkan mock receiver `POST /orders` di jaringan Compose (`127.0.0.1:8081` untuk demo) dengan mode `success`, `fail_once` (500 pertama per outbound key, lalu 200), dan `always_fail`. Mode diatur lewat `ALURJET_MOCK_MODE`. Simpan counter mode `fail_once` selama proses mock hidup.
+- [x] `GET /healthz`, `GET /metrics` (`ALURJET_METRICS_ADDR`), `X-Request-ID` middleware, JSON error envelope, dan structured logging via `slog`.
+- [x] Manual dependency injection dan 1 contoh unit test usecase.
+- [x] Siapkan `README.md`, `.env.example`, dukungan `*_FILE` secrets, CI awal (GitHub Actions dengan `services: mysql:8.4` & `-race`), dan dokumentasi lokal.
+- [x] Siapkan `Makefile`, `.golangci.yml`, dan `docker-compose.test.yml` sesuai [panduan pengembangan](docs/getting-started/development.md). Validasi konfigurasi saat startup (nilai positif, `0 < attempt_timeout < lease`, `shutdown_timeout >= attempt_timeout + 10s`, secret minimal 32 karakter).
+- [x] `/healthz` memeriksa DB (`PingContext` + status migrasi bersih), graceful shutdown, dan `alurjet healthcheck` untuk Compose healthcheck pada API dan worker ([ADR-009](docs/ai/decisions.md)).
 
 **Done when:** startup dari volume kosong berhasil, startup ulang membuat migrasi no-op, migrasi yang gagal menahan API/worker dan terlihat pada log, serta `go test ./...` lulus. Lihat [kartu tugas awal](docs/ai/implementation-plan.md) untuk langkah implementasi.
 

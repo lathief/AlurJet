@@ -4,7 +4,7 @@
 
 AlurJet adalah proyek open-source berbasis **Go + Fiber + MySQL** untuk menerima webhook, memvalidasi payload JSON, mengubah field, dan mengirimkannya ke HTTP API lain. Eksekusi diproses di background, memiliki retry dan riwayat status yang bisa diperiksa.
 
-> **Status: blueprint / belum merupakan aplikasi siap pakai.** Repository ini saat ini memuat rancangan dan contoh dokumentasi. Command, endpoint, contoh respons, dan konfigurasi berikut adalah **kontrak implementasi yang ditargetkan**, bukan klaim fitur sudah berjalan. Tandai satu per satu setelah diimplementasikan.
+> **Status: pengembangan aktif (Phase M0 — Foundation selesai, M1–M4 belum diimplementasikan).** Pondasi Go/Fiber, migrasi SQL tertanam (`alurjet migrate`), `/healthz`, `/metrics`, `mock-api`, Docker Compose, dan GitHub Actions CI sudah tersedia. Endpoint flow, webhook, worker queue, dan replay dijadwalkan pada M1–M3 ([Roadmap](ROADMAP.md)).
 
 ## Fitur MVP (target v0.1.0)
 
