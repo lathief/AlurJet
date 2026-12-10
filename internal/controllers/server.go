@@ -26,11 +26,22 @@ type errorBody struct {
 	Message string `json:"message"`
 }
 
-// NewServer constructs the Fiber HTTP server with standard middleware, error envelope, and M0 routes.
-func NewServer(logger *slog.Logger, healthUC *usecases.HealthUsecase, maxBodyBytes int) *fiber.App {
+// ServerDeps bundles dependencies wired into the Fiber HTTP server via manual DI.
+type ServerDeps struct {
+	Logger           *slog.Logger
+	HealthUC         *usecases.HealthUsecase
+	FlowUC           *usecases.FlowUsecase
+	AdminAPIKey      string
+	MaxBodyBytes     int
+	MaxFlowYAMLBytes int64
+}
+
+// NewServer constructs the Fiber HTTP server with standard middleware, error envelope, and API routes.
+func NewServer(deps ServerDeps) *fiber.App {
+	logger := deps.Logger
 	app := fiber.New(fiber.Config{
 		DisableStartupMessage: true,
-		BodyLimit:             maxBodyBytes,
+		BodyLimit:             deps.MaxBodyBytes,
 		ErrorHandler:          errorHandler(logger),
 	})
 
@@ -44,7 +55,7 @@ func NewServer(logger *slog.Logger, healthUC *usecases.HealthUsecase, maxBodyByt
 		ctx, cancel := context.WithTimeout(c.UserContext(), time.Second)
 		defer cancel()
 
-		if err := healthUC.Check(ctx); err != nil {
+		if err := deps.HealthUC.Check(ctx); err != nil {
 			logger.Error("healthz check failed",
 				"event", "healthz_failed",
 				"request_id", requestIDFromCtx(c),
@@ -60,6 +71,15 @@ func NewServer(logger *slog.Logger, healthUC *usecases.HealthUsecase, maxBodyByt
 
 		return c.Status(http.StatusOK).JSON(fiber.Map{"status": "ok"})
 	})
+
+	if deps.FlowUC != nil {
+		flowCtrl := NewFlowController(deps.FlowUC, deps.MaxFlowYAMLBytes)
+		admin := app.Group("/api/v1", AdminAuthMiddleware(deps.AdminAPIKey))
+		admin.Post("/flows", flowCtrl.Create)
+		admin.Get("/flows", flowCtrl.List)
+		admin.Get("/flows/:slug", flowCtrl.GetBySlug)
+		admin.Put("/flows/:slug", flowCtrl.Update)
+	}
 
 	return app
 }

@@ -21,7 +21,11 @@ func TestServer_HealthzAndRequestID(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	t.Run("healthy returns 200 and propagates X-Request-ID", func(t *testing.T) {
-		app := NewServer(logger, usecases.NewHealthUsecase(fakeHealthChecker{}), 1048576)
+		app := NewServer(ServerDeps{
+			Logger:       logger,
+			HealthUC:     usecases.NewHealthUsecase(fakeHealthChecker{}),
+			MaxBodyBytes: 1048576,
+		})
 		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 		req.Header.Set("X-Request-ID", "req-custom-123")
 
@@ -47,7 +51,11 @@ func TestServer_HealthzAndRequestID(t *testing.T) {
 	})
 
 	t.Run("unhealthy returns 503 with error envelope and generated X-Request-ID", func(t *testing.T) {
-		app := NewServer(logger, usecases.NewHealthUsecase(fakeHealthChecker{err: domain.ErrDatabaseUnavailable}), 1048576)
+		app := NewServer(ServerDeps{
+			Logger:       logger,
+			HealthUC:     usecases.NewHealthUsecase(fakeHealthChecker{err: domain.ErrDatabaseUnavailable}),
+			MaxBodyBytes: 1048576,
+		})
 		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 
 		resp, err := app.Test(req)
