@@ -27,10 +27,10 @@ Isi kartu di bawah telah diselaraskan dengan [ADR-007](decisions.md), [ADR-008](
 | Kartu | Milestone | Judul | Status |
 |---|---|---|---|
 | ALJ-00 | Pra-M0 | Penutupan celah dokumen & penyelarasan ADR-007/008/009 (Task 1) | Selesai (DDL v2 terverifikasi pada MySQL 8.4.3) |
-| ALJ-01 | M0 | Fondasi Go, konfigurasi, dan `/healthz` | Selesai (branch `feat/m0-foundation`) |
-| ALJ-02 | M0 | Migrasi, Compose, dan mock receiver | Selesai (tes integrasi MySQL 8.4.3 lulus) |
-| ALJ-03 | M1 | Parser DSL dan engine `validate`/`transform` | Direncanakan |
-| ALJ-04 | M1 | Manajemen flow (create, list, detail, update) | Direncanakan |
+| ALJ-01 | M0 | Fondasi Go, konfigurasi, dan `/healthz` | Selesai (merged ke `master`, PR #7) |
+| ALJ-02 | M0 | Migrasi, Compose, dan mock receiver | Selesai (merged ke `master`, PR #7) |
+| ALJ-03 | M1 | Parser DSL dan engine `validate`/`transform` | Selesai (branch `feat/m1-flow-management`) |
+| ALJ-04 | M1 | Manajemen flow (create, list, detail, update) | Selesai (tes integrasi MySQL 8.4.3 lulus) |
 | ALJ-05 | M2 | Ingest webhook, dedup, dan kuota | Direncanakan |
 | ALJ-06 | M2 | Konektor HTTP outbound dan kebijakan jaringan | Direncanakan |
 | ALJ-07 | M2 | Worker: claim, finalisasi, dan retry | Direncanakan |
