@@ -1,0 +1,151 @@
+package controllers
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
+
+	"github.com/lathief/AlurJet/internal/domain"
+	"github.com/lathief/AlurJet/internal/usecases"
+)
+
+const requestIDHeader = "X-Request-ID"
+
+type errorEnvelope struct {
+	Error errorBody `json:"error"`
+}
+
+type errorBody struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// NewServer constructs the Fiber HTTP server with standard middleware, error envelope, and M0 routes.
+func NewServer(logger *slog.Logger, healthUC *usecases.HealthUsecase, maxBodyBytes int) *fiber.App {
+	app := fiber.New(fiber.Config{
+		DisableStartupMessage: true,
+		BodyLimit:             maxBodyBytes,
+		ErrorHandler:          errorHandler(logger),
+	})
+
+	app.Use(recover.New())
+	app.Use(requestid.New(requestid.Config{
+		Header: requestIDHeader,
+	}))
+	app.Use(requestLogger(logger))
+
+	app.Get("/healthz", func(c *fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.UserContext(), time.Second)
+		defer cancel()
+
+		if err := healthUC.Check(ctx); err != nil {
+			logger.Error("healthz check failed",
+				"event", "healthz_failed",
+				"request_id", requestIDFromCtx(c),
+				"error_code", domain.CodeInternalError,
+			)
+			return c.Status(http.StatusServiceUnavailable).JSON(errorEnvelope{
+				Error: errorBody{
+					Code:    domain.CodeInternalError,
+					Message: "database unavailable",
+				},
+			})
+		}
+
+		return c.Status(http.StatusOK).JSON(fiber.Map{"status": "ok"})
+	})
+
+	return app
+}
+
+func requestLogger(logger *slog.Logger) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		start := time.Now()
+		err := c.Next()
+		status := c.Response().StatusCode()
+		if err != nil {
+			var appErr *domain.AppError
+			var fibErr *fiber.Error
+			switch {
+			case errors.As(err, &appErr):
+				status = appErr.HTTPStatus
+			case errors.As(err, &fibErr):
+				status = fibErr.Code
+			default:
+				status = http.StatusInternalServerError
+			}
+		}
+
+		logger.Info("http request",
+			"event", "http_request",
+			"request_id", requestIDFromCtx(c),
+			"method", c.Method(),
+			"path", c.Path(),
+			"status", status,
+			"duration_ms", time.Since(start).Milliseconds(),
+		)
+		return err
+	}
+}
+
+func errorHandler(logger *slog.Logger) fiber.ErrorHandler {
+	return func(c *fiber.Ctx, err error) error {
+		var appErr *domain.AppError
+		if errors.As(err, &appErr) {
+			return c.Status(appErr.HTTPStatus).JSON(errorEnvelope{
+				Error: errorBody{
+					Code:    appErr.Code,
+					Message: appErr.Message,
+				},
+			})
+		}
+
+		var fibErr *fiber.Error
+		if errors.As(err, &fibErr) {
+			code := domain.CodeInternalError
+			msg := fibErr.Message
+			switch fibErr.Code {
+			case http.StatusNotFound:
+				code = "NOT_FOUND"
+				msg = "resource not found"
+			case http.StatusRequestEntityTooLarge:
+				code = domain.CodePayloadTooLarge
+				msg = "payload exceeds maximum allowed size"
+			case http.StatusMethodNotAllowed:
+				code = "METHOD_NOT_ALLOWED"
+				msg = "method not allowed"
+			}
+			return c.Status(fibErr.Code).JSON(errorEnvelope{
+				Error: errorBody{
+					Code:    code,
+					Message: msg,
+				},
+			})
+		}
+
+		logger.Error("unhandled http error",
+			"event", "http_unhandled_error",
+			"request_id", requestIDFromCtx(c),
+			"error_code", domain.CodeInternalError,
+		)
+		return c.Status(http.StatusInternalServerError).JSON(errorEnvelope{
+			Error: errorBody{
+				Code:    domain.CodeInternalError,
+				Message: "internal server error",
+			},
+		})
+	}
+}
+
+func requestIDFromCtx(c *fiber.Ctx) string {
+	if v, ok := c.Locals("requestid").(string); ok {
+		return v
+	}
+	return c.GetRespHeader(requestIDHeader)
+}
