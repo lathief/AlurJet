@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-10 — Phase M1: Flow Management (`ALJ-03`, `ALJ-04`)
+
+- **Parser YAML Strict & Compiler (`internal/engine`):** Parsing ketat (`gopkg.in/yaml.v3`, `KnownFields(true)`, menolak anchor/alias, dokumen ganda, dan key duplikat), validasi DSL urutan tetap maksimal 1 `validate` → 1 `transform` → 1 `http` (ADR-009) dengan lokasi error, resolusi URL `${ALURJET_FLOW_*}` terhadap `ALURJET_ALLOWED_ORIGINS` & `ALURJET_DEV_PRIVATE_ORIGIN`, serta validasi template `headers` tanpa menyimpan secret di definisi terkompilasi (ADR-003).
+- **DSL Runner (`validate`/`transform`):** Eksekusi validasi field `required` dan pemetaan hingga 64 field (`$.field`, `$.nested.field`) berbasis `json.RawMessage` yang mempertahankan presisi token angka JSON (`9007199254740993`, `0.123456789012345678901`) tanpa konversi `float64`.
+- **Flow Management API & MySQL Repository:** Endpoint `POST/GET /api/v1/flows` dan `GET/PUT /api/v1/flows/{slug}` dengan `AdminAuthMiddleware` (*constant-time comparison*), validasi `Content-Type` (`application/yaml`, opsional `charset=utf-8`), batas `ALURJET_MAX_FLOW_YAML_BYTES`, repository MySQL + tes integrasi `mysql:8.4.3`, dan pembaruan `docs/openapi.yaml`.
+
 ### 2026-12-10 — Phase M0: Foundation (`ALJ-01`, `ALJ-02`)
 
 - **Modul & CLI:** Inisialisasi `go.mod` (`github.com/lathief/AlurJet`), subcommand `alurjet api|worker|migrate|healthcheck`, manual DI, dan graceful shutdown (`ALURJET_SHUTDOWN_TIMEOUT`).

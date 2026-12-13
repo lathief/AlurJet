@@ -45,11 +45,11 @@ Estimasi total sekitar 16 minggu solo part-time dan belum divalidasi: Fase A 2 h
 
 ## M1 — Flow Management
 
-- [ ] Parser YAML strict (field tak dikenal ditolak, anchor/alias ditolak, batas `ALURJET_MAX_FLOW_YAML_BYTES`, pesan error berlokasi) dan validasi `apiVersion`, metadata, slug, trigger, ID step unik, serta urutan tetap maksimal 1 `validate` → 1 `transform` → 1 `http` ([ADR-009](docs/ai/decisions.md)). Resolve URL, validasi template `headers`, dan simpan definisi terkompilasi saat impor/update.
-- [ ] Engine step `validate` dan `transform`, beserta unit test.
-- [ ] Tabel `flows`, create/list/detail/update dari endpoint API.
-- [ ] Admin API key dari environment untuk management endpoints.
-- [ ] Dokumentasi `docs/guides/flow-configuration.md` dan kontrak OpenAPI (`docs/openapi.yaml`) sesuai kode.
+- [x] Parser YAML strict (field tak dikenal ditolak, anchor/alias ditolak, batas `ALURJET_MAX_FLOW_YAML_BYTES`, pesan error berlokasi) dan validasi `apiVersion`, metadata, slug, trigger, ID step unik, serta urutan tetap maksimal 1 `validate` → 1 `transform` → 1 `http` ([ADR-009](docs/ai/decisions.md)). Resolve URL, validasi template `headers`, dan simpan definisi terkompilasi saat impor/update.
+- [x] Engine step `validate` dan `transform`, beserta unit test.
+- [x] Tabel `flows`, create/list/detail/update dari endpoint API.
+- [x] Admin API key dari environment untuk management endpoints.
+- [x] Dokumentasi `docs/guides/flow-configuration.md` dan kontrak OpenAPI (`docs/openapi.yaml`) sesuai kode.
 
 **Done when:** user dapat mengimpor fixture YAML (termasuk yang memakai `headers`), membuat daftar flow, mengambil detail, dan memperbarui flow lewat API. Flow tidak valid menghasilkan `422` dan tidak disimpan. Unit test engine `validate` dan `transform` lulus.
 

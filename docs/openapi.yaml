@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: AlurJet HTTP API
-  version: 0.1.0-m0
+  version: 0.1.0-m1
   description: >
     Single source of truth for the AlurJet HTTP contract (ADR-009).
     Phase M0 exposes /healthz (and /metrics on ALURJET_METRICS_ADDR);
-    flow management (M1), webhook ingest (M2), and execution/replay endpoints (M3)
-    are added incrementally per ROADMAP.md.
+    Phase M1 adds /api/v1/flows CRUD with Admin Bearer authentication;
+    webhook ingest (M2) and execution/replay endpoints (M3) follow per ROADMAP.md.
 servers:
   - url: http://localhost:8080
     description: Local API server
@@ -42,8 +42,224 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/flows:
+    post:
+      summary: Import a new YAML flow
+      operationId: createFlow
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema:
+              type: string
+      responses:
+        "201":
+          description: Flow created
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FlowSummary"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+        "413":
+          $ref: "#/components/responses/ErrorResponse"
+        "415":
+          $ref: "#/components/responses/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+
+    get:
+      summary: List flows with pagination
+      operationId: listFlows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated flow summaries ordered by created_at DESC, id DESC
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FlowSummary"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+
+  /api/v1/flows/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    get:
+      summary: Get flow detail by slug
+      description: Returns original YAML definition; compiled definition and header secrets are never exposed.
+      operationId: getFlowBySlug
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Flow detail
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FlowDetail"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+
+    put:
+      summary: Update an existing flow YAML definition
+      operationId: updateFlow
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/yaml:
+            schema:
+              type: string
+      responses:
+        "200":
+          description: Flow updated
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FlowSummary"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "413":
+          $ref: "#/components/responses/ErrorResponse"
+        "415":
+          $ref: "#/components/responses/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ErrorResponse"
+
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    ErrorResponse:
+      description: Standard JSON error envelope
+      headers:
+        X-Request-ID:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
   schemas:
+    FlowSummary:
+      type: object
+      required: [id, slug, name, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: uint64
+          example: 1
+        slug:
+          type: string
+          example: order-to-api
+        name:
+          type: string
+          example: Order to API
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-10T08:00:00.000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-10T08:00:00.000Z"
+    FlowDetail:
+      allOf:
+        - $ref: "#/components/schemas/FlowSummary"
+        - type: object
+          required: [definition_yaml]
+          properties:
+            definition_yaml:
+              type: string
+    PaginationMeta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          format: int64
+          example: 1
     ErrorEnvelope:
       type: object
       required: [error]
@@ -54,7 +270,7 @@ components:
           properties:
             code:
               type: string
-              example: INTERNAL_ERROR
+              example: INVALID_FLOW
             message:
               type: string
-              example: database unavailable
+              example: "spec.steps[0].type: unknown step type"

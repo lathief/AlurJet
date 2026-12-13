@@ -16,6 +16,7 @@ import (
 
 	"github.com/lathief/AlurJet/internal/config"
 	"github.com/lathief/AlurJet/internal/controllers"
+	"github.com/lathief/AlurJet/internal/engine"
 	"github.com/lathief/AlurJet/internal/metrics"
 	mysqlrepo "github.com/lathief/AlurJet/internal/repositories/mysql"
 	"github.com/lathief/AlurJet/internal/usecases"
@@ -73,6 +74,14 @@ func runAPI() error {
 
 	healthRepo := mysqlrepo.NewHealthRepository(db)
 	healthUC := usecases.NewHealthUsecase(healthRepo)
+	flowRepo := mysqlrepo.NewFlowRepository(db)
+	flowUC := usecases.NewFlowUsecase(flowRepo, engine.CompileOptions{
+		AllowedOrigins:    cfg.AllowedOrigins,
+		DevPrivateOrigin:  cfg.DevPrivateOrigin,
+		MaxFlowYAMLBytes:  cfg.MaxFlowYAMLBytes,
+		MaxAttemptTimeout: cfg.WorkerAttemptTimeout,
+		LookupEnv:         config.LookupFlowVar,
+	})
 	m := metrics.New()
 
 	metricsSrv := &http.Server{
@@ -81,8 +90,15 @@ func runAPI() error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	maxBody := int(min(cfg.MaxPayloadBytes, int64(math.MaxInt)))
-	app := controllers.NewServer(logger, healthUC, maxBody)
+	maxBody := int(min(max(cfg.MaxPayloadBytes, cfg.MaxFlowYAMLBytes), int64(math.MaxInt)))
+	app := controllers.NewServer(controllers.ServerDeps{
+		Logger:           logger,
+		HealthUC:         healthUC,
+		FlowUC:           flowUC,
+		AdminAPIKey:      cfg.AdminAPIKey,
+		MaxBodyBytes:     maxBody,
+		MaxFlowYAMLBytes: cfg.MaxFlowYAMLBytes,
+	})
 
 	errCh := make(chan error, 2)
 	go func() {

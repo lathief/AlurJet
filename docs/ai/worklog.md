@@ -102,6 +102,21 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
 - **Tugas berikutnya:** merge PR `feat/m0-foundation`, lalu mulai Phase M1 (`ALJ-03`, `ALJ-04` — parser YAML strict, engine `validate`/`transform`, dan CRUD Flow API).
 
+## 2026-12-10 — Phase M1: Flow Management (`ALJ-03`, `ALJ-04`)
+
+- **Tujuan dan status:** selesai di branch `feat/m1-flow-management`. Mengimplementasikan parser YAML strict, compiler DSL `1+1+1`, engine `validate`/`transform` presisi tinggi, Flow MySQL repository, Flow usecase, admin auth middleware, dan REST API `/api/v1/flows`.
+- **Berkas:** `go.mod`, `go.sum`, `cmd/alurjet/main.go`, `internal/config/flowenv.go`, `internal/domain/flow.go`, `internal/engine/{parser,parser_test,runner,runner_test}.go`, `internal/repositories/mysql/flow_repository.go`, `internal/usecases/{flow,flow_test}.go`, `internal/controllers/{middleware,flow_controller,flow_controller_test,server,server_test}.go`, `tests/integration/flow_repository_test.go`, `docs/openapi.yaml`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/ai/implementation-plan.md`, dan worklog ini.
+- **Perintah yang dijalankan dan hasil:**
+  - `gofmt -l .`: LULUS (0 berkas tidak terformat).
+  - `go vet ./...` dan `go vet -tags=integration ./tests/integration/...`: LULUS.
+  - `go test -race -count=1 ./...`: LULUS (seluruh 6 paket tes lulus tanpa data race, termasuk fixture `order-to-api.yaml` & `order-to-api-auth.yaml` dan tes presisi angka JSON).
+  - `go test -tags=integration -v -race -count=1 ./tests/integration/...` pada `mysql:8.4.3` (`docker-compose.test.yml`): LULUS (`TestFlowRepository_CRUD` 0.11s & `TestMigrationsAndDDLConstraints` 0.11s).
+  - `go build ./cmd/alurjet` & pemeriksaan batas layer (`go list`): LULUS (`internal/usecases` bersih dari Fiber/MySQL).
+- **Pemeriksaan tertunda:** `golangci-lint` lokal belum terpasang (dijalankan otomatis via `golangci/golangci-lint-action@v7` di CI pada PR).
+- **Keputusan yang berubah:** tidak ada; mematuhi ADR-003, ADR-005, ADR-007, dan ADR-009.
+- **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
+- **Tugas berikutnya:** merge PR `feat/m1-flow-management`, lalu mulai Phase M2 (`ALJ-05` s.d. `ALJ-08` — webhook ingest, dedup, fuzz test, worker `SKIP LOCKED`, HTTP connector SSRF, fencing token, dan recovery minimum).
+
 ## Format entri
 
 ```text
