@@ -82,6 +82,8 @@ func runAPI() error {
 		MaxAttemptTimeout: cfg.WorkerAttemptTimeout,
 		LookupEnv:         config.LookupFlowVar,
 	})
+	execRepo := mysqlrepo.NewExecutionRepository(db)
+	webhookUC := usecases.NewWebhookUsecase(execRepo, cfg.MaxActivePerFlow)
 	m := metrics.New()
 
 	metricsSrv := &http.Server{
@@ -95,9 +97,13 @@ func runAPI() error {
 		Logger:           logger,
 		HealthUC:         healthUC,
 		FlowUC:           flowUC,
+		WebhookUC:        webhookUC,
+		Metrics:          m,
 		AdminAPIKey:      cfg.AdminAPIKey,
+		WebhookTokens:    cfg.WebhookTokens,
 		MaxBodyBytes:     maxBody,
 		MaxFlowYAMLBytes: cfg.MaxFlowYAMLBytes,
+		MaxPayloadBytes:  cfg.MaxPayloadBytes,
 	})
 
 	errCh := make(chan error, 2)
