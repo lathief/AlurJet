@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: AlurJet HTTP API
-  version: 0.1.0-m1
+  version: 0.1.0-m2
   description: >
     Single source of truth for the AlurJet HTTP contract (ADR-009).
     Phase M0 exposes /healthz (and /metrics on ALURJET_METRICS_ADDR);
     Phase M1 adds /api/v1/flows CRUD with Admin Bearer authentication;
-    webhook ingest (M2) and execution/replay endpoints (M3) follow per ROADMAP.md.
+    Phase M2 adds POST /api/v1/webhooks/{slug} with slug-bound token auth, deduplication, and soft quota;
+    execution inspection and replay endpoints (M3) follow per ROADMAP.md.
 servers:
   - url: http://localhost:8080
     description: Local API server
@@ -199,11 +200,90 @@ paths:
         "422":
           $ref: "#/components/responses/ErrorResponse"
 
+  /api/v1/webhooks/{slug}:
+    post:
+      summary: Ingest a webhook event for a flow
+      description: >
+        Validates in strict order: slug-bound X-Webhook-Token (401), Content-Type application/json (415),
+        body size (413), X-Event-ID (400), single UTF-8 JSON object without duplicate keys and depth <= 64 (400),
+        flow existence (404), deduplication by (flow_id, event_id) and raw body SHA-256 (202/409),
+        and soft per-flow active execution quota (429 with Retry-After: 5).
+      operationId: ingestWebhook
+      security:
+        - WebhookTokenAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+        - name: X-Event-ID
+          in: header
+          required: true
+          description: Unique case-sensitive event identifier (1-128 printable ASCII characters without spaces).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "202":
+          description: Event persisted as pending execution or deduplicated against an existing committed execution
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WebhookIngestResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+        "413":
+          $ref: "#/components/responses/ErrorResponse"
+        "415":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          description: Flow active execution soft capacity exceeded
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+            Retry-After:
+              schema:
+                type: string
+                example: "5"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 components:
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
+    WebhookTokenAuth:
+      type: apiKey
+      in: header
+      name: X-Webhook-Token
   responses:
     ErrorResponse:
       description: Standard JSON error envelope
@@ -260,6 +340,18 @@ components:
           type: integer
           format: int64
           example: 1
+    WebhookIngestResponse:
+      type: object
+      required: [execution_id, status]
+      properties:
+        execution_id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: [pending, running, retry_scheduled, succeeded, dead_letter]
+          example: pending
     ErrorEnvelope:
       type: object
       required: [error]

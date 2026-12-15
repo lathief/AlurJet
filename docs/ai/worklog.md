@@ -117,6 +117,25 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
 - **Tugas berikutnya:** merge PR `feat/m1-flow-management`, lalu mulai Phase M2 (`ALJ-05` s.d. `ALJ-08` — webhook ingest, dedup, fuzz test, worker `SKIP LOCKED`, HTTP connector SSRF, fencing token, dan recovery minimum).
 
+## 2026-12-15 — Phase M2: Webhook & Worker (`ALJ-05` s.d. `ALJ-08`)
+
+- **Tujuan dan status:** selesai di branch `feat/m2-webhook-worker`. Mengimplementasikan webhook ingestion + deduplikasi + kuota lunak + native Go fuzz test (`ALJ-05`), outbound HTTP connector + SSRF CIDR defense + `Retry-After` (`ALJ-06`), worker `SKIP LOCKED` claim + fencing token + backoff jitter (`ALJ-07`), serta minimum lease recovery + suite tes integrasi MySQL 8.4 (`ALJ-08`).
+- **Berkas:** `cmd/alurjet/main.go`, `internal/domain/execution.go`, `internal/engine/{jsonvalidate,jsonvalidate_test}.go`, `internal/usecases/{webhook,webhook_test,execution,execution_test}.go`, `internal/repositories/mysql/execution_repository.go`, `internal/connectors/http/{ipcheck,connector,connector_test}.go`, `internal/controllers/{middleware,server,webhook_controller,webhook_controller_test}.go`, `internal/worker/{runner,runner_test}.go`, `tests/integration/{webhook_ingest_test,worker_m2_test}.go`, `docs/openapi.yaml`, `README.md`, `ROADMAP.md`, `CHANGELOG.md`, `docs/ai/implementation-plan.md`, dan worklog ini.
+- **Perintah yang dijalankan dan hasil:**
+  - `gofmt -l .`: LULUS (0 berkas tidak terformat).
+  - `go vet ./...` dan `go vet -tags=integration ./tests/integration/...`: LULUS.
+  - `go test -race -count=1 ./...`: LULUS (seluruh 8 paket tes lulus tanpa data race).
+  - `go test -fuzz=FuzzValidateWebhookJSON -fuzztime=3s ./internal/engine`: LULUS (36.882 eksekusi fuzz, 72 input menarik baru, 0 panic/fail).
+  - `go test -tags=integration -c -o NUL ./tests/integration/...`: LULUS (kompilasi suite integrasi bersih).
+  - `go build ./cmd/alurjet` dan `go build ./cmd/mockapi`: LULUS.
+  - Pemeriksaan batas layer (`go list`): `internal/domain` dan `internal/usecases` bersih dari Fiber/MySQL; Fiber hanya di `internal/controllers`.
+- **Pemeriksaan tertunda:**
+  - Eksekusi runtime `go test -tags=integration -v -race ./tests/integration/...` melawan kontainer `mysql:8.4.3` lokal gagal dimulai karena daemon Docker Desktop sedang tidak aktif di host Windows saat pengerjaan; suite integrasi sudah terverifikasi kompilasi dan akan dieksekusi otomatis oleh GitHub Actions CI (`services: mysql:8.4.3`) pada PR.
+  - `golangci-lint` lokal belum terpasang (dijalankan otomatis via `golangci/golangci-lint-action@v7` di CI pada PR).
+- **Keputusan yang berubah:** tidak ada; mematuhi ADR-002, ADR-003, ADR-006, ADR-007, dan ADR-009.
+- **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` (MySQL 8.4.3 nyata, termasuk `EXPLAIN` `ix_exec_ready`) hijau pada PR sebelum merge ke `master`.
+- **Tugas berikutnya:** merge PR `feat/m2-webhook-worker`, lalu mulai Phase M3 (`feat/m3-reliability-operations` — execution list/detail API, replay `use_current_flow`, retensi 14 hari, dan tes konkurensi recovery lanjutan).
+
 ## Format entri
 
 ```text

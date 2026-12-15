@@ -29,12 +29,12 @@ Isi kartu di bawah telah diselaraskan dengan [ADR-007](decisions.md), [ADR-008](
 | ALJ-00 | Pra-M0 | Penutupan celah dokumen & penyelarasan ADR-007/008/009 (Task 1) | Selesai (DDL v2 terverifikasi pada MySQL 8.4.3) |
 | ALJ-01 | M0 | Fondasi Go, konfigurasi, dan `/healthz` | Selesai (merged ke `master`, PR #7) |
 | ALJ-02 | M0 | Migrasi, Compose, dan mock receiver | Selesai (merged ke `master`, PR #7) |
-| ALJ-03 | M1 | Parser DSL dan engine `validate`/`transform` | Selesai (branch `feat/m1-flow-management`) |
-| ALJ-04 | M1 | Manajemen flow (create, list, detail, update) | Selesai (tes integrasi MySQL 8.4.3 lulus) |
-| ALJ-05 | M2 | Ingest webhook, dedup, dan kuota | Direncanakan |
-| ALJ-06 | M2 | Konektor HTTP outbound dan kebijakan jaringan | Direncanakan |
-| ALJ-07 | M2 | Worker: claim, finalisasi, dan retry | Direncanakan |
-| ALJ-08 | M2 | Recovery lease dan gate M2 | Direncanakan |
+| ALJ-03 | M1 | Parser DSL dan engine `validate`/`transform` | Selesai (merged ke `master`, PR #8) |
+| ALJ-04 | M1 | Manajemen flow (create, list, detail, update) | Selesai (merged ke `master`, PR #8) |
+| ALJ-05 | M2 | Ingest webhook, dedup, dan kuota | Selesai (branch `feat/m2-webhook-worker`) |
+| ALJ-06 | M2 | Konektor HTTP outbound dan kebijakan jaringan | Selesai (branch `feat/m2-webhook-worker`) |
+| ALJ-07 | M2 | Worker: claim, finalisasi, dan retry | Selesai (branch `feat/m2-webhook-worker`) |
+| ALJ-08 | M2 | Recovery lease dan gate M2 | Selesai (branch `feat/m2-webhook-worker`) |
 
 Status yang valid: `Direncanakan`, `Dikerjakan`, `Selesai`, `Diblokir`. Ubah menjadi `Selesai` hanya setelah verifikasi kartu terkait tercatat di worklog.
 
