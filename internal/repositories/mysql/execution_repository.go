@@ -67,6 +67,15 @@ func (r *ExecutionRepository) IngestWebhook(ctx context.Context, params domain.I
 		return nil, fmt.Errorf("check flow active capacity: %w", err)
 	}
 	if activeCount >= params.MaxActivePerFlow {
+		// Under READ COMMITTED, a concurrent duplicate for this exact event_id may have committed
+		// between Step 7 and Step 8 and filled the final quota slot; re-check dedup before returning 429.
+		existing, found, recheckErr := lookupExecutionByEvent(ctx, tx, flowID, params.EventID, params.PayloadHash)
+		if recheckErr != nil {
+			return nil, recheckErr
+		}
+		if found {
+			return existing, nil
+		}
 		return nil, domain.ErrFlowCapacityExceeded
 	}
 
