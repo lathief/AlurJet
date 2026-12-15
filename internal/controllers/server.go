@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"time"
 
@@ -12,10 +13,15 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
 	"github.com/lathief/AlurJet/internal/domain"
+	"github.com/lathief/AlurJet/internal/metrics"
 	"github.com/lathief/AlurJet/internal/usecases"
 )
 
-const requestIDHeader = "X-Request-ID"
+const (
+	requestIDHeader      = "X-Request-ID"
+	capacityRetryAfter   = "5"
+	fiberBodyLimitBuffer = 64 * 1024
+)
 
 type errorEnvelope struct {
 	Error errorBody `json:"error"`
@@ -31,17 +37,26 @@ type ServerDeps struct {
 	Logger           *slog.Logger
 	HealthUC         *usecases.HealthUsecase
 	FlowUC           *usecases.FlowUsecase
+	WebhookUC        *usecases.WebhookUsecase
+	Metrics          *metrics.Metrics
 	AdminAPIKey      string
+	WebhookTokens    map[string]string
 	MaxBodyBytes     int
 	MaxFlowYAMLBytes int64
+	MaxPayloadBytes  int64
 }
 
 // NewServer constructs the Fiber HTTP server with standard middleware, error envelope, and API routes.
 func NewServer(deps ServerDeps) *fiber.App {
 	logger := deps.Logger
+	bodyLimit := deps.MaxBodyBytes
+	if bodyLimit > 0 && bodyLimit < math.MaxInt-fiberBodyLimitBuffer {
+		// Small headroom lets route middleware enforce auth/Content-Type order before exact handler 413 checks.
+		bodyLimit += fiberBodyLimitBuffer
+	}
 	app := fiber.New(fiber.Config{
 		DisableStartupMessage: true,
-		BodyLimit:             deps.MaxBodyBytes,
+		BodyLimit:             bodyLimit,
 		ErrorHandler:          errorHandler(logger),
 	})
 
@@ -81,6 +96,15 @@ func NewServer(deps ServerDeps) *fiber.App {
 		admin.Put("/flows/:slug", flowCtrl.Update)
 	}
 
+	if deps.WebhookUC != nil {
+		webhookCtrl := NewWebhookController(deps.WebhookUC, logger, deps.Metrics, deps.MaxPayloadBytes)
+		var onUnauth func()
+		if deps.Metrics != nil {
+			onUnauth = func() { deps.Metrics.IngestTotal.WithLabelValues("unauthorized").Inc() }
+		}
+		app.Post("/api/v1/webhooks/:slug", WebhookAuthMiddleware(deps.WebhookTokens, onUnauth), webhookCtrl.Ingest)
+	}
+
 	return app
 }
 
@@ -118,6 +142,9 @@ func errorHandler(logger *slog.Logger) fiber.ErrorHandler {
 	return func(c *fiber.Ctx, err error) error {
 		var appErr *domain.AppError
 		if errors.As(err, &appErr) {
+			if appErr.Code == domain.CodeFlowCapacityExceeded {
+				c.Set("Retry-After", capacityRetryAfter)
+			}
 			return c.Status(appErr.HTTPStatus).JSON(errorEnvelope{
 				Error: errorBody{
 					Code:    appErr.Code,

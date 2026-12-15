@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lathief/AlurJet/internal/config"
+	httpconnector "github.com/lathief/AlurJet/internal/connectors/http"
 	"github.com/lathief/AlurJet/internal/controllers"
 	"github.com/lathief/AlurJet/internal/engine"
 	"github.com/lathief/AlurJet/internal/metrics"
@@ -82,6 +83,8 @@ func runAPI() error {
 		MaxAttemptTimeout: cfg.WorkerAttemptTimeout,
 		LookupEnv:         config.LookupFlowVar,
 	})
+	execRepo := mysqlrepo.NewExecutionRepository(db)
+	webhookUC := usecases.NewWebhookUsecase(execRepo, cfg.MaxActivePerFlow)
 	m := metrics.New()
 
 	metricsSrv := &http.Server{
@@ -95,9 +98,13 @@ func runAPI() error {
 		Logger:           logger,
 		HealthUC:         healthUC,
 		FlowUC:           flowUC,
+		WebhookUC:        webhookUC,
+		Metrics:          m,
 		AdminAPIKey:      cfg.AdminAPIKey,
+		WebhookTokens:    cfg.WebhookTokens,
 		MaxBodyBytes:     maxBody,
 		MaxFlowYAMLBytes: cfg.MaxFlowYAMLBytes,
+		MaxPayloadBytes:  cfg.MaxPayloadBytes,
 	})
 
 	errCh := make(chan error, 2)
@@ -171,7 +178,27 @@ func runWorker() error {
 		}
 	}()
 
-	runner := worker.NewRunner(logger, cfg.WorkerPollInterval)
+	execRepo := mysqlrepo.NewExecutionRepository(db)
+	outbound := httpconnector.New(httpconnector.Options{
+		AllowedOrigins:         cfg.AllowedOrigins,
+		DevPrivateOrigin:       cfg.DevPrivateOrigin,
+		MaxOutboundBytes:       cfg.MaxOutboundBytes,
+		MaxResponseHeaderBytes: cfg.MaxResponseHeaderBytes,
+		LookupEnv:              config.LookupFlowVar,
+	})
+	processor := usecases.NewExecutionProcessor(execRepo, outbound, cfg.WorkerAttemptTimeout, nil)
+
+	runner := worker.NewRunner(worker.Options{
+		Logger:           logger,
+		Repo:             execRepo,
+		Processor:        processor,
+		Metrics:          m,
+		PollInterval:     cfg.WorkerPollInterval,
+		LeaseDuration:    cfg.WorkerLeaseDuration,
+		Concurrency:      cfg.WorkerConcurrency,
+		RecoveryInterval: cfg.WorkerRecoveryInterval,
+		RecoveryBatch:    cfg.WorkerRecoveryBatch,
+	})
 	doneCh := make(chan error, 1)
 	go func() {
 		doneCh <- runner.Run(ctx)

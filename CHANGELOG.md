@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-15 — Phase M2: Webhook & Worker (`ALJ-05` s.d. `ALJ-08`)
+
+- **Webhook Ingestion, Deduplikasi & Kuota Lunak (`ALJ-05`):** Endpoint `POST /api/v1/webhooks/{slug}` mengikuti urutan validasi ketat (token terikat slug `401` → `Content-Type` `application/json` `415` → ukuran body `413` → `X-Event-ID` `400` → validasi JSON UTF-8 objek tunggal, depth ≤ 64, tanpa key duplikat + native Go fuzz test `FuzzValidateWebhookJSON` → cek flow `404` → deduplikasi SHA-256 byte mentah `202`/`409` → kuota aktif lunak `429` dengan `Retry-After: 5`).
+- **Outbound HTTP Connector & SSRF Defense (`ALJ-06`):** Pemeriksaan batas `ALURJET_MAX_OUTBOUND_BYTES`, validasi ulang origin aktif & HTTPS (dengan pengecualian tunggal `ALURJET_DEV_PRIVATE_ORIGIN`), resolusi template `headers` saat dispatch tanpa menyimpan/log secret (ADR-003), daftar blokir CIDR eksplisit (termasuk normalisasi IPv4-mapped IPv6) pada DNS filter + `net.Dialer.Control`, penolakan redirect & proxy env, batas header respons, penutupan body tanpa dibaca, dan parsing `Retry-After` pada `429`/`503` (cap `60s`, ADR-009).
+- **Worker Claim, Fencing Token, Retry & Lease Recovery (`ALJ-07`, `ALJ-08`):** Query claim `id`-only `SELECT ... FOR UPDATE SKIP LOCKED` (memakai `ix_exec_ready` tanpa filesort), polling adaptif, `ProcessExecution` dengan anggaran waktu monotonic `ALURJET_WORKER_ATTEMPT_TIMEOUT`, finalisasi *fencing token* optimistik (`ErrLostLease`), backoff eksponensial + jitter ±20%, pembaruan metrik Prometheus antrean, recovery lease minimum saat startup & berkala, *wiring* `alurjet api`/`worker`, serta suite tes integrasi MySQL 8.4 (`tests/integration/webhook_ingest_test.go`, `tests/integration/worker_m2_test.go`).
+- **Kontrak OpenAPI:** Menambahkan endpoint `POST /api/v1/webhooks/{slug}` dan skema `WebhookIngestResponse` ke `docs/openapi.yaml` (`0.1.0-m2`).
+
 ### 2026-12-10 — Phase M1: Flow Management (`ALJ-03`, `ALJ-04`)
 
 - **Parser YAML Strict & Compiler (`internal/engine`):** Parsing ketat (`gopkg.in/yaml.v3`, `KnownFields(true)`, menolak anchor/alias, dokumen ganda, dan key duplikat), validasi DSL urutan tetap maksimal 1 `validate` → 1 `transform` → 1 `http` (ADR-009) dengan lokasi error, resolusi URL `${ALURJET_FLOW_*}` terhadap `ALURJET_ALLOWED_ORIGINS` & `ALURJET_DEV_PRIVATE_ORIGIN`, serta validasi template `headers` tanpa menyimpan secret di definisi terkompilasi (ADR-003).
