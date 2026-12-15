@@ -59,10 +59,8 @@ func (s *stubWebhookRepo) IngestWebhook(_ context.Context, p domain.IngestWebhoo
 }
 
 func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
-	const (
-		tokenOrder = "webhook-token-order-to-api-32-chars-ok"
-		tokenOther = "webhook-token-other-slug-32-chars-ok!!"
-	)
+	orderFixtureHeader := strings.Repeat("a", 32)
+	otherFixtureHeader := strings.Repeat("b", 32)
 
 	repo := newStubWebhookRepo(1)
 	uc := usecases.NewWebhookUsecase(repo, 1)
@@ -74,7 +72,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 		HealthUC:        usecases.NewHealthUsecase(fakeHealthChecker{}),
 		WebhookUC:       uc,
 		Metrics:         m,
-		WebhookTokens:   map[string]string{"order-to-api": tokenOrder, "unbound-flow": tokenOther},
+		WebhookTokens:   map[string]string{"order-to-api": orderFixtureHeader, "unbound-flow": otherFixtureHeader},
 		MaxBodyBytes:    256,
 		MaxPayloadBytes: 256,
 	})
@@ -87,8 +85,8 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 		}{
 			{"missing token", "order-to-api", ""},
 			{"wrong token", "order-to-api", "wrong-token"},
-			{"cross-flow token", "order-to-api", tokenOther},
-			{"slug without binding", "no-binding", tokenOrder},
+			{"cross-flow token", "order-to-api", otherFixtureHeader},
+			{"slug without binding", "no-binding", orderFixtureHeader},
 		}
 		var firstMsg string
 		for _, tc := range cases {
@@ -120,7 +118,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 	t.Run("step 2: invalid Content-Type returns 415 before size and event ID checks", func(t *testing.T) {
 		for _, ct := range []string{"", "text/plain", "application/json; charset=iso-8859-1"} {
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", bytes.NewReader(bytes.Repeat([]byte("x"), 300)))
-			req.Header.Set("X-Webhook-Token", tokenOrder)
+			req.Header.Set("X-Webhook-Token", orderFixtureHeader)
 			if ct != "" {
 				req.Header.Set("Content-Type", ct)
 			}
@@ -137,7 +135,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 	t.Run("step 3: payload exceeding MaxPayloadBytes returns 413 before event ID check", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", bytes.NewReader(bytes.Repeat([]byte("a"), 257)))
-		req.Header.Set("X-Webhook-Token", tokenOrder)
+		req.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := app.Test(req)
 		if err != nil {
@@ -153,7 +151,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 	t.Run("step 4: missing or invalid X-Event-ID returns 400 INVALID_EVENT_ID", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(`{"a":1,"a":2}`))
-		req.Header.Set("X-Webhook-Token", tokenOrder)
+		req.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Event-ID", "invalid id")
 		resp, err := app.Test(req)
@@ -170,7 +168,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 	t.Run("step 5: duplicate JSON key returns 400 INVALID_JSON", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(`{"a":1,"\u0061":2}`))
-		req.Header.Set("X-Webhook-Token", tokenOrder)
+		req.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req.Header.Set("Content-Type", "application/json; charset=utf-8")
 		req.Header.Set("X-Event-ID", "evt-dup-json")
 		resp, err := app.Test(req)
@@ -187,7 +185,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 	t.Run("step 6: valid token for non-imported flow returns 404 FLOW_NOT_FOUND", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/unbound-flow", strings.NewReader(`{"ok":true}`))
-		req.Header.Set("X-Webhook-Token", tokenOther)
+		req.Header.Set("X-Webhook-Token", otherFixtureHeader)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Event-ID", "evt-404")
 		resp, err := app.Test(req)
@@ -207,7 +205,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 		// First ingest -> 202 (fills quota of 1)
 		req1 := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(payload))
-		req1.Header.Set("X-Webhook-Token", tokenOrder)
+		req1.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req1.Header.Set("Content-Type", "application/json")
 		req1.Header.Set("X-Event-ID", "evt-1")
 		resp1, err := app.Test(req1)
@@ -225,7 +223,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 		// Duplicate JSON key with known event ID must still return 400 before dedup
 		reqDupKey := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(`{"x":1,"x":2}`))
-		reqDupKey.Header.Set("X-Webhook-Token", tokenOrder)
+		reqDupKey.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		reqDupKey.Header.Set("Content-Type", "application/json")
 		reqDupKey.Header.Set("X-Event-ID", "evt-1")
 		respDupKey, err := app.Test(reqDupKey)
@@ -239,7 +237,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 		// Identical retry while quota is full -> still 202 with same ID
 		req2 := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(payload))
-		req2.Header.Set("X-Webhook-Token", tokenOrder)
+		req2.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req2.Header.Set("Content-Type", "application/json")
 		req2.Header.Set("X-Event-ID", "evt-1")
 		resp2, err := app.Test(req2)
@@ -257,7 +255,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 		// Same event ID with different whitespace -> 409 EVENT_ID_CONFLICT
 		req3 := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(payload+" "))
-		req3.Header.Set("X-Webhook-Token", tokenOrder)
+		req3.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req3.Header.Set("Content-Type", "application/json")
 		req3.Header.Set("X-Event-ID", "evt-1")
 		resp3, err := app.Test(req3)
@@ -273,7 +271,7 @@ func TestWebhookController_ValidationOrderAndResponses(t *testing.T) {
 
 		// New event while quota full -> 429 FLOW_CAPACITY_EXCEEDED + Retry-After: 5
 		req4 := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/order-to-api", strings.NewReader(payload))
-		req4.Header.Set("X-Webhook-Token", tokenOrder)
+		req4.Header.Set("X-Webhook-Token", orderFixtureHeader)
 		req4.Header.Set("Content-Type", "application/json")
 		req4.Header.Set("X-Event-ID", "evt-2")
 		resp4, err := app.Test(req4)
