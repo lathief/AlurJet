@@ -116,7 +116,18 @@ type QueueStats struct {
 	OldestReadyAgeSeconds float64
 }
 
-// ExecutionRepository defines MySQL persistence operations for webhook ingestion and worker processing.
+// RecoveryDecisionFunc determines the post-recovery state and retry delay from an execution snapshot.
+type RecoveryDecisionFunc func(snapshotJSON string, attempts uint16) (nextStatus string, retryDelay time.Duration, lastError string)
+
+// ExecutionRepository defines MySQL persistence operations for webhook ingestion.
 type ExecutionRepository interface {
 	IngestWebhook(ctx context.Context, params IngestWebhookParams) (*IngestWebhookResult, error)
+}
+
+// WorkerRepository defines MySQL queue claim, fencing finalization, lease recovery, and metrics operations.
+type WorkerRepository interface {
+	ClaimNext(ctx context.Context, leaseToken string, leaseDuration time.Duration) (*ClaimedExecution, error)
+	Finalize(ctx context.Context, params FinalizeExecutionParams) error
+	RecoverExpired(ctx context.Context, batchSize int, decide RecoveryDecisionFunc) ([]RecoveredExecution, error)
+	GetQueueStats(ctx context.Context) (*QueueStats, error)
 }
