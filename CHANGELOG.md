@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-17 — Phase M3: Reliability & Operations (Task 10)
+
+- **Execution Inspection & Replay API (`internal/controllers/execution_controller.go`, `internal/usecases/execution_query.go`):**
+  - Endpoint `GET /api/v1/executions` dengan filter `flow` (slug tak dikenal mengembalikan `200` `data: []`, ADR-009), `status` (termasuk status turunan `retry_scheduled` vs `pending` disjoin, ADR-007), `event_id`, dan paginasi `page`/`limit` urut `created_at DESC, id DESC`.
+  - Endpoint `GET /api/v1/executions/{id}` berbasis `public_id` (UUID v4) dengan self-join parent `replayed_from_id` (UUID) dan `attempt_history` terurut tanpa membocorkan payload, hasil transform, header, atau token.
+  - Endpoint `POST /api/v1/executions/{id}/replay` dari status `dead_letter` dengan `Idempotency-Key`, query opsional `?use_current_flow=true|false` (ADR-008), deduplikasi sebelum kuota lunak per flow (`429 FLOW_CAPACITY_EXCEEDED` + `Retry-After: 5`), dan pewarisan `outbound_idempotency_key` asal.
+- **Perbaikan Routing Middleware Fiber (`internal/controllers/server.go`):** Membatasi `AdminAuthMiddleware` langsung pada rute `/api/v1/flows*` dan `/api/v1/executions*` agar prefix grup `/api/v1` Fiber tidak mencegat `POST /api/v1/webhooks/:slug`, serta menambahkan `error_code` ke log JSON request HTTP.
+- **Retensi Data Terminal (`internal/worker/runner.go`, `internal/repositories/mysql/execution_repository.go`):** Menambahkan job retensi bertahap (`ALURJET_RETENTION_DAYS`, default `14`, `0` menonaktifkan, batch `LIMIT 500`) di worker yang menghapus execution terminal (`succeeded`, `dead_letter`) memakai waktu MySQL `UTC_TIMESTAMP(3)` tanpa menyentuh `pending`/`running` (cascade `execution_attempts`, `SET NULL` pada `replayed_from_id` anak).
+- **Suite Tes Integrasi Reliabilitas MySQL 8.4 (`tests/integration/reliability_m3_test.go`):** Menguji retry berulang (`408`/`429`/`500`/`503`/timeout/transport + `Retry-After` cap `60s`), rollback claim, batas expiry tepat (`lease_until == db_now`) & lock-wait melewati expiry dengan row lock MySQL, crash pada attempt terakhir & 4 worker recovery serentak (`SKIP LOCKED`), replay `use_current_flow=false/true` & dedup serentak, retensi + `ON DELETE SET NULL`, serta metrik `oldest_ready_age_seconds` dan ingest/worker serentak.
+- **Kontrak OpenAPI:** Menambahkan `/api/v1/executions`, `/api/v1/executions/{id}`, dan `/api/v1/executions/{id}/replay` ke `docs/openapi.yaml` (`0.1.0-m3`).
+
 ### 2026-12-15 — Phase M2: Webhook & Worker (`ALJ-05` s.d. `ALJ-08`)
 
 - **Webhook Ingestion, Deduplikasi & Kuota Lunak (`ALJ-05`):** Endpoint `POST /api/v1/webhooks/{slug}` mengikuti urutan validasi ketat (token terikat slug `401` → `Content-Type` `application/json` `415` → ukuran body `413` → `X-Event-ID` `400` → validasi JSON UTF-8 objek tunggal, depth ≤ 64, tanpa key duplikat + native Go fuzz test `FuzzValidateWebhookJSON` → cek flow `404` → deduplikasi SHA-256 byte mentah `202`/`409` → kuota aktif lunak `429` dengan `Retry-After: 5`).

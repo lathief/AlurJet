@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: AlurJet HTTP API
-  version: 0.1.0-m2
+  version: 0.1.0-m3
   description: >
     Single source of truth for the AlurJet HTTP contract (ADR-009).
     Phase M0 exposes /healthz (and /metrics on ALURJET_METRICS_ADDR);
     Phase M1 adds /api/v1/flows CRUD with Admin Bearer authentication;
     Phase M2 adds POST /api/v1/webhooks/{slug} with slug-bound token auth, deduplication, and soft quota;
-    execution inspection and replay endpoints (M3) follow per ROADMAP.md.
+    Phase M3 adds execution list/detail inspection and dead-letter replay (ADR-008).
 servers:
   - url: http://localhost:8080
     description: Local API server
@@ -275,6 +275,181 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
 
+  /api/v1/executions:
+    get:
+      summary: List executions with optional filters and pagination
+      description: >
+        Returns compact non-sensitive execution summaries ordered by created_at DESC, id DESC.
+        Unknown flow slugs return 200 with empty data array (ADR-009).
+        Status retry_scheduled maps to stored status='pending' AND attempts > 0 (ADR-007).
+      operationId: listExecutions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: flow
+          in: query
+          description: Optional flow slug filter (unknown slug returns 200 with data=[]).
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Optional execution status filter (including derived retry_scheduled).
+          schema:
+            type: string
+            enum: [pending, running, retry_scheduled, succeeded, dead_letter]
+        - name: event_id
+          in: query
+          description: Optional exact case-sensitive webhook X-Event-ID filter.
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated execution summaries
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ExecutionSummary"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+
+  /api/v1/executions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Execution public_id (UUID v4).
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Get execution status and attempt history
+      description: >
+        Returns non-sensitive execution state, parent replay UUID (or null), and ordered attempt history.
+        Payloads, transformed bodies, headers, and tokens are never returned.
+      operationId: getExecutionById
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Execution detail with attempt history
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ExecutionDetail"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+
+  /api/v1/executions/{id}/replay:
+    post:
+      summary: Replay a dead_letter execution
+      description: >
+        Enqueues a new pending execution from a dead_letter source execution (ADR-008).
+        Preserves payload and outbound_idempotency_key from the source execution;
+        uses source flow snapshot by default or current committed flow when use_current_flow=true.
+        Deduplicates by (replayed_from_id, Idempotency-Key) before enforcing soft per-flow capacity.
+      operationId: replayExecution
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Source execution public_id (UUID v4).
+          schema:
+            type: string
+            format: uuid
+        - name: use_current_flow
+          in: query
+          required: false
+          description: When true, copies snapshot from current committed flow definition instead of source snapshot.
+          schema:
+            type: boolean
+            default: false
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Case-sensitive replay idempotency key (1-128 printable ASCII characters without spaces).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "202":
+          description: Replay execution persisted as pending or deduplicated against an existing replay
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ExecutionReplayResponse"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+        "429":
+          description: Source flow active execution soft capacity exceeded
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+            Retry-After:
+              schema:
+                type: string
+                example: "5"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -345,6 +520,92 @@ components:
       required: [execution_id, status]
       properties:
         execution_id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: [pending, running, retry_scheduled, succeeded, dead_letter]
+          example: pending
+    ExecutionSummary:
+      type: object
+      required: [execution_id, flow_slug, status, attempts, created_at, updated_at]
+      properties:
+        execution_id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        flow_slug:
+          type: string
+          example: order-to-api
+        status:
+          type: string
+          enum: [pending, running, retry_scheduled, succeeded, dead_letter]
+          example: retry_scheduled
+        attempts:
+          type: integer
+          minimum: 0
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-17T08:00:00.000Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-12-17T08:00:03.120Z"
+    AttemptHistoryItem:
+      type: object
+      required: [attempt, status, http_status, error_code, started_at, finished_at]
+      properties:
+        attempt:
+          type: integer
+          minimum: 1
+          example: 1
+        status:
+          type: string
+          enum: [running, succeeded, failed, lease_expired]
+          example: failed
+        http_status:
+          type: ["integer", "null"]
+          example: 503
+        error_code:
+          type: ["string", "null"]
+          example: TARGET_STATUS_RETRYABLE
+        started_at:
+          type: string
+          format: date-time
+          example: "2026-12-17T08:00:01.000Z"
+        finished_at:
+          type: ["string", "null"]
+          format: date-time
+          example: "2026-12-17T08:00:03.100Z"
+    ExecutionDetail:
+      allOf:
+        - $ref: "#/components/schemas/ExecutionSummary"
+        - type: object
+          required: [last_error, replayed_from_id, attempt_history]
+          properties:
+            last_error:
+              type: ["string", "null"]
+              example: "TARGET_STATUS_RETRYABLE: target returned 503"
+            replayed_from_id:
+              type: ["string", "null"]
+              format: uuid
+              example: null
+            attempt_history:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttemptHistoryItem"
+    ExecutionReplayResponse:
+      type: object
+      required: [execution_id, replayed_from_id, status]
+      properties:
+        execution_id:
+          type: string
+          format: uuid
+          example: "660e8400-e29b-41d4-a716-446655440111"
+        replayed_from_id:
           type: string
           format: uuid
           example: "550e8400-e29b-41d4-a716-446655440000"

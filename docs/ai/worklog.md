@@ -136,6 +136,22 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` (MySQL 8.4.3 nyata, termasuk `EXPLAIN` `ix_exec_ready`) hijau pada PR sebelum merge ke `master`.
 - **Tugas berikutnya:** merge PR `feat/m2-webhook-worker`, lalu mulai Phase M3 (`feat/m3-reliability-operations` — execution list/detail API, replay `use_current_flow`, retensi 14 hari, dan tes konkurensi recovery lanjutan).
 
+## 2026-12-17 — Phase M3: Reliability & Operations (Task 10)
+
+- **Tujuan dan status:** selesai di branch `feat/m3-reliability-operations`. Mengimplementasikan endpoint list/detail execution dan replay (`use_current_flow`, ADR-008), job retensi bertahap 14 hari (ADR-009), perbaikan isolasi `AdminAuthMiddleware` terhadap rute webhook, logging `error_code` pada request HTTP, serta suite tes integrasi reliabilitas & lease race MySQL 8.4.
+- **Berkas:** `cmd/alurjet/main.go`, `internal/domain/{execution,execution_test}.go`, `internal/repositories/mysql/execution_repository.go`, `internal/usecases/{execution_query,execution_query_test,execution_test}.go`, `internal/controllers/{execution_controller,execution_controller_test,server,server_test}.go`, `internal/worker/{runner,runner_test}.go`, `tests/integration/reliability_m3_test.go`, `docs/openapi.yaml`, `docs/getting-started/quickstart.md`, `ROADMAP.md`, `README.md`, `CHANGELOG.md`, `docs/ai/implementation-plan.md`, dan worklog ini.
+- **Perintah yang dijalankan dan hasil:**
+  - `gofmt -l .`: LULUS (0 berkas tidak terformat).
+  - `go vet ./...` dan `go vet -tags=integration ./tests/integration/...`: LULUS.
+  - `go test -race -count=1 ./...`: LULUS (seluruh 9 paket tes lulus tanpa data race).
+  - `go test -tags=integration -v -race -count=1 ./tests/integration/...` pada `mysql:8.4.3` (`docker-compose.test.yml`): LULUS (13/13 tes lulus dalam 18.3s, mencakup `TestM3Retries_408_429_5xx_Timeout_RetryAfterAndExhaustedDeadLetter`, `TestM3ClaimRollback_FailedAttemptInsertLeavesExecutionClaimable`, `TestM3LeaseExpiry_ExactBoundaryAndLockWaitPastExpiry`, `TestM3Recovery_CrashOnFinalAttemptAndConcurrentRecoveryWorkers`, `TestM3ExecutionAPI_ListDetailAndReplayWithUseCurrentFlow`, dan `TestM3RetentionAndConcurrentIngestWorkerMetrics`).
+  - `go build ./cmd/alurjet` dan `go build ./cmd/mockapi`: LULUS.
+  - Pemeriksaan batas layer (`go list`): `internal/domain` dan `internal/usecases` bersih dari Fiber/MySQL; Fiber hanya di `internal/controllers`.
+- **Pemeriksaan tertunda:** `golangci-lint` v2 belum terpasang lokal (masih v1.61.0 di host Windows; `golangci-lint` v2.1.6 berjalan otomatis via GitHub Actions CI pada PR).
+- **Keputusan yang berubah:** tidak ada; mematuhi ADR-007, ADR-008, dan ADR-009.
+- **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
+- **Tugas berikutnya:** merge PR `feat/m3-reliability-operations`, lalu mulai Phase M4 (`feat/m4-docs-benchmark-v010` — verifikasi Quickstart bersih, benchmark k6, `make demo`, `CONTRIBUTING.md`/`SECURITY.md`/`LICENSE`, dan rilis `v0.1.0`).
+
 ## Format entri
 
 ```text

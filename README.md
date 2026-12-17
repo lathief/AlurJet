@@ -4,7 +4,7 @@
 
 AlurJet adalah proyek open-source berbasis **Go + Fiber + MySQL** untuk menerima webhook, memvalidasi payload JSON, mengubah field, dan mengirimkannya ke HTTP API lain. Eksekusi diproses di background, memiliki retry dan riwayat status yang bisa diperiksa.
 
-> **Status: pengembangan aktif (Phase M0–M2 selesai; M3–M4 belum diimplementasikan).** Pondasi Go/Fiber, migrasi SQL tertanam (`alurjet migrate`), `/healthz`, `/metrics`, parser YAML strict & engine `validate`/`transform`, CRUD `/api/v1/flows`, webhook ingest (`POST /api/v1/webhooks/{slug}` dengan dedup & kuota lunak), background worker (`SKIP LOCKED`, fencing token, retry jitter/`Retry-After`, minimum lease recovery), outbound HTTP connector + SSRF CIDR defense, `mock-api`, Docker Compose, dan CI sudah tersedia. Execution inspection API, replay (`use_current_flow`), dan retensi 14 hari dijadwalkan pada M3 ([Roadmap](ROADMAP.md)).
+> **Status: pengembangan aktif (Phase M0–M3 selesai; M4 rilis v0.1.0 tersisa).** Pondasi Go/Fiber, migrasi SQL tertanam (`alurjet migrate`), `/healthz`, `/metrics`, parser YAML strict & engine `validate`/`transform`, CRUD `/api/v1/flows`, webhook ingest (`POST /api/v1/webhooks/{slug}` dengan dedup & kuota lunak), background worker (`SKIP LOCKED`, fencing token, retry jitter/`Retry-After`, recovery lease, retensi 14 hari), outbound HTTP connector + SSRF CIDR defense, execution list/detail & replay API (`use_current_flow`), `mock-api`, Docker Compose, dan CI sudah tersedia. Finalisasi dokumentasi, benchmark k6, `make demo`, dan rilis `v0.1.0` dijadwalkan pada M4 ([Roadmap](ROADMAP.md)).
 
 ## Fitur MVP (target v0.1.0)
 
