@@ -538,6 +538,35 @@ func (r *ExecutionRepository) GetQueueStats(ctx context.Context) (*domain.QueueS
 	return stats, nil
 }
 
+// DeleteExpiredTerminal deletes up to batchSize terminal executions (succeeded, dead_letter)
+// whose updated_at is older than retentionDays using MySQL UTC_TIMESTAMP(3) (ADR-009).
+// Pending and running rows are never touched; attempts cascade and child replay refs become NULL.
+func (r *ExecutionRepository) DeleteExpiredTerminal(ctx context.Context, retentionDays, batchSize int) (int64, error) {
+	if retentionDays <= 0 {
+		return 0, nil
+	}
+	if batchSize <= 0 {
+		batchSize = 500
+	}
+
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM executions
+		WHERE status IN ('succeeded', 'dead_letter')
+		  AND updated_at < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ? DAY)
+		ORDER BY updated_at, id
+		LIMIT ?`,
+		retentionDays, batchSize,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired terminal executions: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("retention rows affected: %w", err)
+	}
+	return affected, nil
+}
+
 // ListExecutions queries compact execution summaries with optional flow, status (including derived retry_scheduled),
 // and event_id filters ordered by created_at DESC, id DESC.
 func (r *ExecutionRepository) ListExecutions(ctx context.Context, filter domain.ExecutionListFilter) (*domain.ExecutionListResult, error) {

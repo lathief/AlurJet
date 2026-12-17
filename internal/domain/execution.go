@@ -228,10 +228,11 @@ type ExecutionManagementRepository interface {
 	ReplayExecution(ctx context.Context, params ReplayExecutionParams) (*ReplayExecutionResult, error)
 }
 
-// WorkerRepository defines MySQL queue claim, fencing finalization, lease recovery, and metrics operations.
+// WorkerRepository defines MySQL queue claim, fencing finalization, lease recovery, retention, and metrics operations.
 type WorkerRepository interface {
 	ClaimNext(ctx context.Context, leaseToken string, leaseDuration time.Duration) (*ClaimedExecution, error)
 	Finalize(ctx context.Context, params FinalizeExecutionParams) error
 	RecoverExpired(ctx context.Context, batchSize int, decide RecoveryDecisionFunc) ([]RecoveredExecution, error)
 	GetQueueStats(ctx context.Context) (*QueueStats, error)
+	DeleteExpiredTerminal(ctx context.Context, retentionDays, batchSize int) (int64, error)
 }

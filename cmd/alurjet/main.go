@@ -200,6 +200,7 @@ func runWorker() error {
 		Concurrency:      cfg.WorkerConcurrency,
 		RecoveryInterval: cfg.WorkerRecoveryInterval,
 		RecoveryBatch:    cfg.WorkerRecoveryBatch,
+		RetentionDays:    cfg.RetentionDays,
 	})
 	doneCh := make(chan error, 1)
 	go func() {

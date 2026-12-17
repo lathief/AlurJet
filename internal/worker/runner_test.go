@@ -17,13 +17,15 @@ import (
 )
 
 type fakeWorkerRepo struct {
-	mu           sync.Mutex
-	queue        []*domain.ClaimedExecution
-	finalized    []domain.FinalizeExecutionParams
-	recovered    []domain.RecoveredExecution
-	recoverCalls int
-	statsCalls   int
-	claimDoneCh  chan struct{}
+	mu             sync.Mutex
+	queue          []*domain.ClaimedExecution
+	finalized      []domain.FinalizeExecutionParams
+	recovered      []domain.RecoveredExecution
+	recoverCalls   int
+	statsCalls     int
+	retentionCalls int
+	retentionBatch []int64
+	claimDoneCh    chan struct{}
 }
 
 func (f *fakeWorkerRepo) ClaimNext(_ context.Context, leaseToken string, _ time.Duration) (*domain.ClaimedExecution, error) {
@@ -66,6 +68,18 @@ func (f *fakeWorkerRepo) GetQueueStats(_ context.Context) (*domain.QueueStats, e
 	defer f.mu.Unlock()
 	f.statsCalls++
 	return &domain.QueueStats{Pending: 1, RetryScheduled: 2, Running: 0, Succeeded: 3, DeadLetter: 1, OldestReadyAgeSeconds: 4.5}, nil
+}
+
+func (f *fakeWorkerRepo) DeleteExpiredTerminal(_ context.Context, _, _ int) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.retentionCalls++
+	if len(f.retentionBatch) == 0 {
+		return 0, nil
+	}
+	n := f.retentionBatch[0]
+	f.retentionBatch = f.retentionBatch[1:]
+	return n, nil
 }
 
 type fakeDispatcher struct{}
@@ -148,4 +162,38 @@ func TestRunner_AdaptivePollingStartupRecoveryAndGracefulShutdown(t *testing.T) 
 	if repo.statsCalls < 1 {
 		t.Fatalf("expected startup metrics refresh to run at least once")
 	}
+}
+
+func TestRunner_RunRetentionOnce(t *testing.T) {
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	t.Run("disabled when RetentionDays is 0", func(t *testing.T) {
+		repo := &fakeWorkerRepo{retentionBatch: []int64{10}}
+		r := NewRunner(Options{
+			Logger:        logger,
+			Repo:          repo,
+			RetentionDays: 0,
+		})
+		deleted, err := r.RunRetentionOnce(context.Background())
+		if err != nil || deleted != 0 || repo.retentionCalls != 0 {
+			t.Fatalf("expected no-op when disabled, got deleted=%d calls=%d err=%v", deleted, repo.retentionCalls, err)
+		}
+	})
+
+	t.Run("drains batches until partial batch returned", func(t *testing.T) {
+		repo := &fakeWorkerRepo{retentionBatch: []int64{5, 5, 2}}
+		r := NewRunner(Options{
+			Logger:         logger,
+			Repo:           repo,
+			RetentionDays:  14,
+			RetentionBatch: 5,
+		})
+		deleted, err := r.RunRetentionOnce(context.Background())
+		if err != nil {
+			t.Fatalf("RunRetentionOnce error: %v", err)
+		}
+		if deleted != 12 || repo.retentionCalls != 3 {
+			t.Fatalf("expected deleted=12 across 3 batches, got deleted=%d calls=%d", deleted, repo.retentionCalls)
+		}
+	})
 }
