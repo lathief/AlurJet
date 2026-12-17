@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -728,7 +727,7 @@ func (r *ExecutionRepository) GetExecutionDetail(ctx context.Context, publicID s
 	for rows.Next() {
 		var (
 			att        domain.AttemptHistoryItem
-			httpStatus sql.NullInt32
+			httpStatus sql.Null[uint16]
 			errCode    sql.NullString
 			finishedAt sql.NullTime
 		)
@@ -742,8 +741,8 @@ func (r *ExecutionRepository) GetExecutionDetail(ctx context.Context, publicID s
 		); err != nil {
 			return nil, fmt.Errorf("scan execution attempt: %w", err)
 		}
-		if httpStatus.Valid && httpStatus.Int32 >= 0 && httpStatus.Int32 <= math.MaxUint16 {
-			v := uint16(httpStatus.Int32)
+		if httpStatus.Valid {
+			v := httpStatus.V
 			att.HTTPStatus = &v
 		}
 		if errCode.Valid {
