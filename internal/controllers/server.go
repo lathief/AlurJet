@@ -88,21 +88,21 @@ func NewServer(deps ServerDeps) *fiber.App {
 		return c.Status(http.StatusOK).JSON(fiber.Map{"status": "ok"})
 	})
 
-	if deps.FlowUC != nil || deps.ExecutionUC != nil {
-		admin := app.Group("/api/v1", AdminAuthMiddleware(deps.AdminAPIKey))
-		if deps.FlowUC != nil {
-			flowCtrl := NewFlowController(deps.FlowUC, deps.MaxFlowYAMLBytes)
-			admin.Post("/flows", flowCtrl.Create)
-			admin.Get("/flows", flowCtrl.List)
-			admin.Get("/flows/:slug", flowCtrl.GetBySlug)
-			admin.Put("/flows/:slug", flowCtrl.Update)
-		}
-		if deps.ExecutionUC != nil {
-			execCtrl := NewExecutionController(deps.ExecutionUC, logger)
-			admin.Get("/executions", execCtrl.List)
-			admin.Get("/executions/:id", execCtrl.GetByID)
-			admin.Post("/executions/:id/replay", execCtrl.Replay)
-		}
+	// Scope AdminAuthMiddleware directly to management routes so Fiber's /api/v1 group
+	// prefix cannot intercept /api/v1/webhooks/:slug.
+	adminAuth := AdminAuthMiddleware(deps.AdminAPIKey)
+	if deps.FlowUC != nil {
+		flowCtrl := NewFlowController(deps.FlowUC, deps.MaxFlowYAMLBytes)
+		app.Post("/api/v1/flows", adminAuth, flowCtrl.Create)
+		app.Get("/api/v1/flows", adminAuth, flowCtrl.List)
+		app.Get("/api/v1/flows/:slug", adminAuth, flowCtrl.GetBySlug)
+		app.Put("/api/v1/flows/:slug", adminAuth, flowCtrl.Update)
+	}
+	if deps.ExecutionUC != nil {
+		execCtrl := NewExecutionController(deps.ExecutionUC, logger)
+		app.Get("/api/v1/executions", adminAuth, execCtrl.List)
+		app.Get("/api/v1/executions/:id", adminAuth, execCtrl.GetByID)
+		app.Post("/api/v1/executions/:id/replay", adminAuth, execCtrl.Replay)
 	}
 
 	if deps.WebhookUC != nil {
