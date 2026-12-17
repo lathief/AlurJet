@@ -1,6 +1,6 @@
 # Panduan cepat menjalankan flow pertama
 
-> Contoh ini adalah target acceptance test v0.1.0. Bagian 1–3 tersedia setelah milestone M2. Bagian 4–6 memerlukan endpoint execution dan replay dari M3 dan ditandai **(M3)**.
+> Contoh ini adalah panduan acceptance test v0.1.0. Seluruh endpoint bagian 1–6 (flow, webhook, mock receiver, execution list/detail, dan replay) sudah tersedia sejak M3; verifikasi end-to-end bersih untuk rilis v0.1.0 diselesaikan di M4.
 
 Selesaikan [instalasi lokal](installation.md) dan jalankan perintah berikut dari root proyek. Contoh memakai bash. Pada Windows gunakan Git Bash atau WSL, lihat [panduan pengembangan](development.md#windows).
 
@@ -52,7 +52,7 @@ Mock receiver mencatat setiap POST yang diterima. Port mock dipublikasikan hanya
 curl http://127.0.0.1:8081/_received
 ```
 
-Respons target memuat body `{"orderNumber":"ORD-001","amount":150000}` dan header `Idempotency-Key` yang sama pada setiap retry. Pada milestone M2, status akhir execution diperiksa lewat mock dan log worker (`docker compose logs worker`), karena endpoint execution baru tersedia di M3.
+Respons memuat body `{"amount":150000,"orderNumber":"ORD-001"}` (urutan key deterministik) dan header `Idempotency-Key` yang sama pada setiap retry. Status akhir dan riwayat attempt dapat diperiksa melalui endpoint execution di langkah 4 maupun log worker (`docker compose logs worker`).
 
 ## 4. Periksa execution (M3)
 

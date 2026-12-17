@@ -70,13 +70,13 @@ Estimasi total sekitar 16 minggu solo part-time dan belum divalidasi: Fase A 2 h
 
 ## M3 — Reliability & Operations
 
-- [ ] Verifikasi retry berulang untuk timeout, HTTP 408/429/5xx, dan kegagalan transport sementara. Uji batas attempts dan backoff, serta `dead_letter` ketika retry habis.
-- [ ] Perluas tes recovery M2 untuk worker recovery serentak, lock wait melewati expiry, crash pada attempt terakhir, rollback claim, dan batas expiry tepat (`lease_until == db_now`). Tes M2 cukup membuktikan satu claim per execution, penolakan finalisasi setelah expiry, dan satu skenario crash lalu recovery.
-- [ ] Endpoint list/detail (`flow`, `status`, `event_id`, status turunan `retry_scheduled`) dan replay dari dead-letter (default snapshot lama dan `?use_current_flow=true`, lihat [ADR-008](docs/ai/decisions.md)). Uji dedup request replay serentak, readiness pada polling pertama setelah commit, serta outbound key yang tetap sama.
-- [ ] Job retensi bertahap (`ALURJET_RETENTION_DAYS`, default 14 hari) yang menghapus execution terminal tanpa menyentuh `pending`/`running` ([ADR-009](docs/ai/decisions.md)).
-- [ ] Log `request_id`, `execution_id`, `attempt`, dan `error_code` serta pembaruan metrik `/metrics`. Ukur umur execution siap proses, `EXPLAIN` query claim, dan lock wait ketika ingest dan worker berjalan serentak.
-- [ ] Integration test: 500 → 200, selalu 500, crash pada attempt terakhir, lock wait lewat expiry, dan recovery serentak.
-- [ ] Verifikasi perintah mock receiver, status, dan riwayat attempt dalam Quickstart.
+- [x] Verifikasi retry berulang untuk timeout, HTTP 408/429/5xx, dan kegagalan transport sementara. Uji batas attempts dan backoff, serta `dead_letter` ketika retry habis.
+- [x] Perluas tes recovery M2 untuk worker recovery serentak, lock wait melewati expiry, crash pada attempt terakhir, rollback claim, dan batas expiry tepat (`lease_until == db_now`). Tes M2 cukup membuktikan satu claim per execution, penolakan finalisasi setelah expiry, dan satu skenario crash lalu recovery.
+- [x] Endpoint list/detail (`flow`, `status`, `event_id`, status turunan `retry_scheduled`) dan replay dari dead-letter (default snapshot lama dan `?use_current_flow=true`, lihat [ADR-008](docs/ai/decisions.md)). Uji dedup request replay serentak, readiness pada polling pertama setelah commit, serta outbound key yang tetap sama.
+- [x] Job retensi bertahap (`ALURJET_RETENTION_DAYS`, default 14 hari) yang menghapus execution terminal tanpa menyentuh `pending`/`running` ([ADR-009](docs/ai/decisions.md)).
+- [x] Log `request_id`, `execution_id`, `attempt`, dan `error_code` serta pembaruan metrik `/metrics`. Ukur umur execution siap proses, `EXPLAIN` query claim, dan lock wait ketika ingest dan worker berjalan serentak.
+- [x] Integration test: 500 → 200, selalu 500, crash pada attempt terakhir, lock wait lewat expiry, dan recovery serentak.
+- [x] Verifikasi perintah mock receiver, status, dan riwayat attempt dalam Quickstart.
 
 **Done when:** failure bisa dilacak, retry bekerja, dan execution gagal bisa di-replay.
 

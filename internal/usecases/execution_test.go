@@ -35,6 +35,10 @@ func (s *stubWorkerRepo) GetQueueStats(_ context.Context) (*domain.QueueStats, e
 	return &domain.QueueStats{}, nil
 }
 
+func (s *stubWorkerRepo) DeleteExpiredTerminal(_ context.Context, _, _ int) (int64, error) {
+	return 0, nil
+}
+
 type stubDispatcher struct {
 	called bool
 	req    httpconnector.DispatchRequest

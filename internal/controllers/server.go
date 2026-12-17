@@ -38,6 +38,7 @@ type ServerDeps struct {
 	HealthUC         *usecases.HealthUsecase
 	FlowUC           *usecases.FlowUsecase
 	WebhookUC        *usecases.WebhookUsecase
+	ExecutionUC      *usecases.ExecutionUsecase
 	Metrics          *metrics.Metrics
 	AdminAPIKey      string
 	WebhookTokens    map[string]string
@@ -87,13 +88,21 @@ func NewServer(deps ServerDeps) *fiber.App {
 		return c.Status(http.StatusOK).JSON(fiber.Map{"status": "ok"})
 	})
 
+	// Scope AdminAuthMiddleware directly to management routes so Fiber's /api/v1 group
+	// prefix cannot intercept /api/v1/webhooks/:slug.
+	adminAuth := AdminAuthMiddleware(deps.AdminAPIKey)
 	if deps.FlowUC != nil {
 		flowCtrl := NewFlowController(deps.FlowUC, deps.MaxFlowYAMLBytes)
-		admin := app.Group("/api/v1", AdminAuthMiddleware(deps.AdminAPIKey))
-		admin.Post("/flows", flowCtrl.Create)
-		admin.Get("/flows", flowCtrl.List)
-		admin.Get("/flows/:slug", flowCtrl.GetBySlug)
-		admin.Put("/flows/:slug", flowCtrl.Update)
+		app.Post("/api/v1/flows", adminAuth, flowCtrl.Create)
+		app.Get("/api/v1/flows", adminAuth, flowCtrl.List)
+		app.Get("/api/v1/flows/:slug", adminAuth, flowCtrl.GetBySlug)
+		app.Put("/api/v1/flows/:slug", adminAuth, flowCtrl.Update)
+	}
+	if deps.ExecutionUC != nil {
+		execCtrl := NewExecutionController(deps.ExecutionUC, logger)
+		app.Get("/api/v1/executions", adminAuth, execCtrl.List)
+		app.Get("/api/v1/executions/:id", adminAuth, execCtrl.GetByID)
+		app.Post("/api/v1/executions/:id/replay", adminAuth, execCtrl.Replay)
 	}
 
 	if deps.WebhookUC != nil {
@@ -113,27 +122,44 @@ func requestLogger(logger *slog.Logger) fiber.Handler {
 		start := time.Now()
 		err := c.Next()
 		status := c.Response().StatusCode()
+		errorCode := ""
 		if err != nil {
 			var appErr *domain.AppError
 			var fibErr *fiber.Error
 			switch {
 			case errors.As(err, &appErr):
 				status = appErr.HTTPStatus
+				errorCode = appErr.Code
 			case errors.As(err, &fibErr):
 				status = fibErr.Code
+				switch fibErr.Code {
+				case http.StatusNotFound:
+					errorCode = "NOT_FOUND"
+				case http.StatusRequestEntityTooLarge:
+					errorCode = domain.CodePayloadTooLarge
+				case http.StatusMethodNotAllowed:
+					errorCode = "METHOD_NOT_ALLOWED"
+				default:
+					errorCode = domain.CodeInternalError
+				}
 			default:
 				status = http.StatusInternalServerError
+				errorCode = domain.CodeInternalError
 			}
 		}
 
-		logger.Info("http request",
+		attrs := []any{
 			"event", "http_request",
 			"request_id", requestIDFromCtx(c),
 			"method", c.Method(),
 			"path", c.Path(),
 			"status", status,
 			"duration_ms", time.Since(start).Milliseconds(),
-		)
+		}
+		if errorCode != "" {
+			attrs = append(attrs, "error_code", errorCode)
+		}
+		logger.Info("http request", attrs...)
 		return err
 	}
 }

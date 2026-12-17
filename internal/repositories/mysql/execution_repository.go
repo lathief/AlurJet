@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	mysqldriver "github.com/go-sql-driver/mysql"
@@ -534,4 +535,399 @@ func (r *ExecutionRepository) GetQueueStats(ctx context.Context) (*domain.QueueS
 		stats.OldestReadyAgeSeconds = oldestAge.Float64
 	}
 	return stats, nil
+}
+
+// DeleteExpiredTerminal deletes up to batchSize terminal executions (succeeded, dead_letter)
+// whose updated_at is older than retentionDays using MySQL UTC_TIMESTAMP(3) (ADR-009).
+// Pending and running rows are never touched; attempts cascade and child replay refs become NULL.
+func (r *ExecutionRepository) DeleteExpiredTerminal(ctx context.Context, retentionDays, batchSize int) (int64, error) {
+	if retentionDays <= 0 {
+		return 0, nil
+	}
+	if batchSize <= 0 {
+		batchSize = 500
+	}
+
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM executions
+		WHERE status IN ('succeeded', 'dead_letter')
+		  AND updated_at < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ? DAY)
+		ORDER BY updated_at, id
+		LIMIT ?`,
+		retentionDays, batchSize,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired terminal executions: %w", err)
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("retention rows affected: %w", err)
+	}
+	return affected, nil
+}
+
+// ListExecutions queries compact execution summaries with optional flow, status (including derived retry_scheduled),
+// and event_id filters ordered by created_at DESC, id DESC.
+func (r *ExecutionRepository) ListExecutions(ctx context.Context, filter domain.ExecutionListFilter) (*domain.ExecutionListResult, error) {
+	var where strings.Builder
+	args := make([]any, 0, 4)
+	where.WriteString(" WHERE 1=1")
+
+	if filter.FlowSlug != "" {
+		var flowID uint64
+		err := r.db.QueryRowContext(ctx, `SELECT id FROM flows WHERE slug = ?`, filter.FlowSlug).Scan(&flowID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				// ADR-009: unknown flow slug filter returns 200 with empty list.
+				return &domain.ExecutionListResult{
+					Items: []domain.ExecutionSummary{},
+					Total: 0,
+				}, nil
+			}
+			return nil, fmt.Errorf("lookup flow slug for execution list: %w", err)
+		}
+		where.WriteString(" AND e.flow_id = ?")
+		args = append(args, flowID)
+	}
+
+	switch filter.Status {
+	case "":
+	case domain.StatusPending:
+		where.WriteString(" AND e.status = 'pending' AND e.attempts = 0")
+	case domain.StatusRetryScheduled:
+		where.WriteString(" AND e.status = 'pending' AND e.attempts > 0")
+	case domain.StatusRunning, domain.StatusSucceeded, domain.StatusDeadLetter:
+		where.WriteString(" AND e.status = ?")
+		args = append(args, filter.Status)
+	default:
+		return nil, fmt.Errorf("unsupported execution status filter %q", filter.Status)
+	}
+
+	if filter.EventID != "" {
+		where.WriteString(" AND e.event_id = ?")
+		args = append(args, filter.EventID)
+	}
+
+	var countQuery strings.Builder
+	countQuery.WriteString("SELECT COUNT(*) FROM executions e")
+	countQuery.WriteString(where.String())
+
+	var total int64
+	if err := r.db.QueryRowContext(ctx, countQuery.String(), args...).Scan(&total); err != nil {
+		return nil, fmt.Errorf("count executions: %w", err)
+	}
+	if total == 0 {
+		return &domain.ExecutionListResult{
+			Items: []domain.ExecutionSummary{},
+			Total: 0,
+		}, nil
+	}
+
+	var listQuery strings.Builder
+	listQuery.WriteString("SELECT e.public_id, f.slug, e.status, e.attempts, e.created_at, e.updated_at FROM executions e JOIN flows f ON f.id = e.flow_id")
+	listQuery.WriteString(where.String())
+	listQuery.WriteString(" ORDER BY e.created_at DESC, e.id DESC LIMIT ? OFFSET ?")
+
+	offset := (filter.Page - 1) * filter.Limit
+	listArgs := append(append([]any(nil), args...), filter.Limit, offset)
+
+	rows, err := r.db.QueryContext(ctx, listQuery.String(), listArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("list executions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	items := make([]domain.ExecutionSummary, 0, filter.Limit)
+	for rows.Next() {
+		var (
+			item         domain.ExecutionSummary
+			storedStatus string
+		)
+		if err := rows.Scan(
+			&item.ExecutionID,
+			&item.FlowSlug,
+			&storedStatus,
+			&item.Attempts,
+			&item.CreatedAt,
+			&item.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan execution summary: %w", err)
+		}
+		item.Status = domain.DeriveExecutionStatus(storedStatus, item.Attempts)
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate execution summaries: %w", err)
+	}
+
+	return &domain.ExecutionListResult{
+		Items: items,
+		Total: total,
+	}, nil
+}
+
+// GetExecutionDetail fetches one execution by public_id (with self-join parent public_id) and its attempt history.
+func (r *ExecutionRepository) GetExecutionDetail(ctx context.Context, publicID string) (*domain.ExecutionDetail, error) {
+	var (
+		internalID   uint64
+		storedStatus string
+		lastErr      sql.NullString
+		replayedFrom sql.NullString
+		detail       domain.ExecutionDetail
+	)
+	err := r.db.QueryRowContext(ctx, `
+		SELECT e.id, e.public_id, f.slug, e.status, e.attempts, e.last_error,
+		       p.public_id AS replayed_from_public_id, e.created_at, e.updated_at
+		FROM executions e
+		JOIN flows f ON f.id = e.flow_id
+		LEFT JOIN executions p ON p.id = e.replayed_from_id
+		WHERE e.public_id = ?`,
+		publicID,
+	).Scan(
+		&internalID,
+		&detail.ExecutionID,
+		&detail.FlowSlug,
+		&storedStatus,
+		&detail.Attempts,
+		&lastErr,
+		&replayedFrom,
+		&detail.CreatedAt,
+		&detail.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrExecutionNotFound
+		}
+		return nil, fmt.Errorf("get execution detail: %w", err)
+	}
+
+	detail.Status = domain.DeriveExecutionStatus(storedStatus, detail.Attempts)
+	if lastErr.Valid {
+		v := lastErr.String
+		detail.LastError = &v
+	}
+	if replayedFrom.Valid {
+		v := replayedFrom.String
+		detail.ReplayedFromID = &v
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT attempt_no, status, http_status, error_code, started_at, finished_at
+		FROM execution_attempts
+		WHERE execution_id = ?
+		ORDER BY attempt_no ASC`,
+		internalID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list execution attempts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	detail.AttemptHistory = make([]domain.AttemptHistoryItem, 0)
+	for rows.Next() {
+		var (
+			att        domain.AttemptHistoryItem
+			httpStatus sql.Null[uint16]
+			errCode    sql.NullString
+			finishedAt sql.NullTime
+		)
+		if err := rows.Scan(
+			&att.Attempt,
+			&att.Status,
+			&httpStatus,
+			&errCode,
+			&att.StartedAt,
+			&finishedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan execution attempt: %w", err)
+		}
+		if httpStatus.Valid {
+			v := httpStatus.V
+			att.HTTPStatus = &v
+		}
+		if errCode.Valid {
+			v := errCode.String
+			att.ErrorCode = &v
+		}
+		if finishedAt.Valid {
+			t := finishedAt.Time
+			att.FinishedAt = &t
+		}
+		detail.AttemptHistory = append(detail.AttemptHistory, att)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate execution attempts: %w", err)
+	}
+
+	return &detail, nil
+}
+
+// ReplayExecution creates a new pending execution from a dead_letter source (ADR-008),
+// deduplicating by (replayed_from_id, replay_request_key) before checking soft per-flow capacity.
+func (r *ExecutionRepository) ReplayExecution(ctx context.Context, params domain.ReplayExecutionParams) (*domain.ReplayExecutionResult, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin replay tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var (
+		sourceID            uint64
+		sourcePublicID      string
+		flowID              uint64
+		flowSlug            string
+		sourceStatus        string
+		payloadJSON         string
+		payloadHash         string
+		sourceSnapshot      string
+		outboundKey         string
+		currentCompiledFlow string
+	)
+	err = tx.QueryRowContext(ctx, `
+		SELECT e.id, e.public_id, e.flow_id, f.slug, e.status, e.payload_json,
+		       e.payload_hash, e.flow_snapshot, e.outbound_idempotency_key,
+		       f.compiled_definition_json
+		FROM executions e
+		JOIN flows f ON f.id = e.flow_id
+		WHERE e.public_id = ?`,
+		params.SourcePublicID,
+	).Scan(
+		&sourceID,
+		&sourcePublicID,
+		&flowID,
+		&flowSlug,
+		&sourceStatus,
+		&payloadJSON,
+		&payloadHash,
+		&sourceSnapshot,
+		&outboundKey,
+		&currentCompiledFlow,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrExecutionNotFound
+		}
+		return nil, fmt.Errorf("lookup source execution for replay: %w", err)
+	}
+
+	if sourceStatus != domain.StatusDeadLetter {
+		return nil, domain.ErrReplayNotAllowed
+	}
+
+	// Dedup check precedes soft per-flow quota so retries of committed replays still return 202 (ADR-008).
+	existing, found, err := lookupExecutionByReplayKey(ctx, tx, sourceID, sourcePublicID, flowSlug, params.IdempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	if found {
+		return existing, nil
+	}
+
+	// Soft active capacity probe on source flow without locking the flow row (ADR-007).
+	var activeCount int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM (
+			SELECT 1 FROM executions
+			WHERE flow_id = ? AND status IN ('pending', 'running')
+			LIMIT ?
+		) AS t`,
+		flowID, params.MaxActivePerFlow,
+	).Scan(&activeCount); err != nil {
+		return nil, fmt.Errorf("check flow active capacity for replay: %w", err)
+	}
+	if activeCount >= params.MaxActivePerFlow {
+		// Re-check dedup under READ COMMITTED in case a concurrent duplicate filled the final quota slot.
+		existing, found, recheckErr := lookupExecutionByReplayKey(ctx, tx, sourceID, sourcePublicID, flowSlug, params.IdempotencyKey)
+		if recheckErr != nil {
+			return nil, recheckErr
+		}
+		if found {
+			return existing, nil
+		}
+		return nil, domain.ErrFlowCapacityExceeded
+	}
+
+	snapshot := sourceSnapshot
+	if params.UseCurrentFlow {
+		snapshot = currentCompiledFlow
+	}
+
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO executions (
+			public_id, flow_id, event_id, payload_json, payload_hash,
+			flow_snapshot, outbound_idempotency_key, replayed_from_id,
+			replay_request_key, status, attempts, available_at, created_at, updated_at
+		) VALUES (
+			?, ?, NULL, ?, ?,
+			?, ?, ?,
+			?, 'pending', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)
+		)`,
+		params.NewPublicID,
+		flowID,
+		payloadJSON,
+		payloadHash,
+		snapshot,
+		outboundKey,
+		sourceID,
+		params.IdempotencyKey,
+	)
+	if err != nil {
+		var myErr *mysqldriver.MySQLError
+		if errors.As(err, &myErr) && myErr.Number == mysqlErrDuplicateEntry {
+			_ = tx.Rollback()
+			winner, ok, lookupErr := lookupExecutionByReplayKey(ctx, r.db, sourceID, sourcePublicID, flowSlug, params.IdempotencyKey)
+			if lookupErr != nil {
+				return nil, lookupErr
+			}
+			if ok {
+				return winner, nil
+			}
+			return nil, fmt.Errorf("duplicate replay key race resolved with no committed row: %w", err)
+		}
+		return nil, fmt.Errorf("insert replay execution: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit replay tx: %w", err)
+	}
+
+	return &domain.ReplayExecutionResult{
+		ExecutionID:    params.NewPublicID,
+		ReplayedFromID: sourcePublicID,
+		FlowSlug:       flowSlug,
+		Status:         domain.StatusPending,
+		Deduplicated:   false,
+	}, nil
+}
+
+func lookupExecutionByReplayKey(
+	ctx context.Context,
+	q rowQuerier,
+	sourceID uint64,
+	sourcePublicID, flowSlug, replayKey string,
+) (*domain.ReplayExecutionResult, bool, error) {
+	var (
+		publicID     string
+		storedStatus string
+		attempts     uint16
+	)
+	err := q.QueryRowContext(ctx, `
+		SELECT public_id, status, attempts
+		FROM executions
+		WHERE replayed_from_id = ? AND replay_request_key = ?`,
+		sourceID, replayKey,
+	).Scan(&publicID, &storedStatus, &attempts)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("lookup existing replay execution: %w", err)
+	}
+	return &domain.ReplayExecutionResult{
+		ExecutionID:    publicID,
+		ReplayedFromID: sourcePublicID,
+		FlowSlug:       flowSlug,
+		Status:         domain.DeriveExecutionStatus(storedStatus, attempts),
+		Deduplicated:   true,
+	}, true, nil
 }

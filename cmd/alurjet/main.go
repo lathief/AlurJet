@@ -85,6 +85,7 @@ func runAPI() error {
 	})
 	execRepo := mysqlrepo.NewExecutionRepository(db)
 	webhookUC := usecases.NewWebhookUsecase(execRepo, cfg.MaxActivePerFlow)
+	executionUC := usecases.NewExecutionUsecase(execRepo, cfg.MaxActivePerFlow)
 	m := metrics.New()
 
 	metricsSrv := &http.Server{
@@ -99,6 +100,7 @@ func runAPI() error {
 		HealthUC:         healthUC,
 		FlowUC:           flowUC,
 		WebhookUC:        webhookUC,
+		ExecutionUC:      executionUC,
 		Metrics:          m,
 		AdminAPIKey:      cfg.AdminAPIKey,
 		WebhookTokens:    cfg.WebhookTokens,
@@ -198,6 +200,7 @@ func runWorker() error {
 		Concurrency:      cfg.WorkerConcurrency,
 		RecoveryInterval: cfg.WorkerRecoveryInterval,
 		RecoveryBatch:    cfg.WorkerRecoveryBatch,
+		RetentionDays:    cfg.RetentionDays,
 	})
 	doneCh := make(chan error, 1)
 	go func() {
