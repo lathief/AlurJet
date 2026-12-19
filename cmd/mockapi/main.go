@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const maxReceivedHistory = 1000
+
 type receivedRequest struct {
 	Method               string          `json:"method"`
 	Path                 string          `json:"path"`
@@ -70,6 +72,9 @@ func (m *mockReceiver) handler() http.Handler {
 		recBody := json.RawMessage("null")
 		if json.Valid(rawBody) {
 			recBody = append(json.RawMessage(nil), rawBody...)
+		}
+		if len(m.received) >= maxReceivedHistory {
+			m.received = m.received[1:]
 		}
 		m.received = append(m.received, receivedRequest{
 			Method:               r.Method,

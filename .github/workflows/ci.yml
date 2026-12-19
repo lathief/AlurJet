@@ -36,6 +36,9 @@ jobs:
       - name: Run unit tests with race detector
         run: go test -race -count=1 ./...
 
+      - name: Run docs-check
+        run: go run ./scripts/docscheck
+
       - name: Build binaries
         run: |
           go build ./cmd/alurjet
