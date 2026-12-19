@@ -1,6 +1,6 @@
 # Konfigurasi flow YAML
 
-> **Target DSL v0.1.0** — spesifikasi milik AlurJet, bukan standar umum. Contoh belum menunjukkan hasil eksekusi aplikasi.
+Spesifikasi DSL YAML milik AlurJet `v0.1.0` (terverifikasi oleh parser strict `internal/engine` dan endpoint `POST/PUT /api/v1/flows`).
 
 ## Contoh lengkap
 
@@ -61,10 +61,10 @@ Input event:
 {"order_id":"ORD-001","total":150000}
 ```
 
-Setelah transform:
+Setelah transform (urutan key deterministik):
 
 ```json
-{"orderNumber":"ORD-001","amount":150000}
+{"amount":150000,"orderNumber":"ORD-001"}
 ```
 
 ## Environment variable di URL

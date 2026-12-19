@@ -152,6 +152,22 @@ Catat satu entri per pekerjaan. Gunakan ID kartu atau issue, dan sertakan commit
 - **Risiko terbuka:** pastikan CI job `lint-and-unit` dan `integration` hijau pada PR sebelum merge ke `master`.
 - **Tugas berikutnya:** merge PR `feat/m3-reliability-operations`, lalu mulai Phase M4 (`feat/m4-docs-benchmark-v010` — verifikasi Quickstart bersih, benchmark k6, `make demo`, `CONTRIBUTING.md`/`SECURITY.md`/`LICENSE`, dan rilis `v0.1.0`).
 
+### 2026-12-19 — Phase M4: Docs, Benchmark, Open-Source Hygiene & Release `v0.1.0` (Task 2, Task 11)
+
+- **Status:** selesai pada branch `feat/m4-docs-benchmark-v010` (siap PR ke `master` dan tagging `v0.1.0` setelah merge).
+- **Perubahan:**
+  - **Otomasi & Benchmark:** menambahkan `benchmarks/webhook_ingest.js`, `docs/benchmarks.md`, `scripts/init-env.sh`, `scripts/demo.sh`, `scripts/docscheck/{main.go,main_test.go}`, target `Makefile` (`init`, `demo`, `docs-check`, `benchmark`), step `docs-check` di `.github/workflows/ci.yml`, serta batas riwayat `maxReceivedHistory = 1000` di `cmd/mockapi/main.go`.
+  - **Hygiene Open-Source:** menambahkan `LICENSE` (Apache-2.0), `CONTRIBUTING.md`, `SECURITY.md`, dan `.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md`.
+  - **Penyelarasan Dokumentasi & README Dua Bahasa:** membuat `README.md` (Inggris) dan `README.id.md` (Indonesia) dengan paritas struktural 1:1; menyelaraskan `docs/openapi.yaml` (`0.1.0`), `docs/reference/{api,errors,configuration}.md`, `docs/getting-started/{installation,quickstart,development}.md`, `docs/guides/{tracking-executions,flow-configuration,sending-webhooks}.md`, `docs/examples/order-webhook.md`, `docs/operations/{deployment,monitoring,troubleshooting}.md`, `docs/faq.md`, `docs/README.md`, `SYSTEM_DESIGN.md`, `ROADMAP.md`, `docs/ai/{implementation-plan,verification}.md`, dan `CHANGELOG.md`; menghapus label rancangan/belum siap pada panduan yang lulus uji.
+- **Verifikasi yang dijalankan:**
+  - **Clean Docker Compose Quickstart E2E:** `docker compose up --build -d` dari volume kosong (`mysql:8.4.3` healthy, `migrate` exited 0, `api`/`worker`/`mock-api` healthy) → `GET /healthz` (`200`, `X-Request-ID`), `POST /api/v1/flows` (`201`), `POST /api/v1/webhooks/order-to-api` (`202`), `GET :8081/_received` (`{"amount":150000,"orderNumber":"ORD-001"}`), `GET /api/v1/executions` & detail (`succeeded`), `fail_once` (2 attempts: 500 → 200 dengan outbound key sama), `always_fail` (3 attempts → `dead_letter`), `POST /replay` (`202` → `succeeded` dengan outbound key asal), `/metrics` API (`:9090`) & worker (`:9091`), log JSON tanpa rahasia, dan `docker compose stop worker api` selesai bersih dalam `1.0s`.
+  - **Benchmark k6 (`grafana/k6:0.54.0` pada `alurjet_default`):** steady-state `20 req/s × 30s` (601/601 `202`, `p95 = 81.22ms`, 601/601 `succeeded`, 0 error) dan burst `80 req/s × 15s` (546 `202` + 634 `429 FLOW_CAPACITY_EXCEEDED`, `0.00%` error tak terduga, 546/546 `succeeded`, `0` `lease_recoveries_total`, `oldest_ready_age_seconds = 0`).
+  - **Suite Go & Docs:** `go run ./scripts/docscheck` PASS, `gofmt -l .` bersih, `go vet ./...` & `go vet -tags=integration ./tests/integration/...` PASS, `go test -race -count=1 ./...` PASS, `go build ./cmd/alurjet` & `./cmd/mockapi` PASS, dan `go test -tags=integration -race -count=1 ./tests/integration/...` pada `mysql:8.4.3` PASS (`17.310s`).
+- **Pemeriksaan tertunda:** `golangci-lint` v2 belum terpasang lokal (masih v1.61.0 di Windows; CI GitHub Actions menjalankan `v2.1.6` pada PR).
+- **Keputusan yang berubah:** tidak ada; seluruh kontrak mengikuti ADR-001 s.d. ADR-009.
+- **Risiko terbuka:** angka benchmark diambil pada Docker Desktop Windows (dicatat eksplisit di `docs/benchmarks.md`); ulangi `make benchmark` di Linux untuk angka produksi.
+- **Tugas berikutnya:** merge PR `feat/m4-docs-benchmark-v010` ke `master`, buat tag rilis `v0.1.0`, lalu lanjut ke Phase `v0.2.0` (`feat/v0.2.0-providers-db-tokens`).
+
 ## Format entri
 
 ```text

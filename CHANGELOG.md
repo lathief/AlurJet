@@ -1,6 +1,18 @@
 # Changelog AlurJet
 
-## Unreleased
+## [0.1.0] — 2026-12-19 (Phase M0–M4 Complete)
+
+### Phase M4 — Docs, Benchmark, Open-Source Hygiene & Release Readiness (Task 2, Task 11)
+
+- **Verifikasi End-to-End & Benchmark k6 (`benchmarks/webhook_ingest.js`, `docs/benchmarks.md`):**
+  - Verifikasi Quickstart bersih dari volume Docker Compose kosong (migrasi `go:embed`, import flow, webhook ingest `202`, pengiriman `mock-api`, retry `fail_once`, `always_fail` → `dead_letter`, replay dengan pewarisan `Idempotency-Key`, `/metrics` API `:9090` & worker `:9091`, dan graceful stop `1.0s`).
+  - Benchmark k6 (`grafana/k6:0.54.0`) untuk profil steady-state (`20 req/s` × `30s`: 601/601 `202`, `p95 = 81.22ms`, 0 hilang) dan burst (`80 req/s` × `15s`: 546 `202` + 634 `429 FLOW_CAPACITY_EXCEEDED`, 0 error tak terduga, 546/546 tuntas terkirim).
+  - Membatasi riwayat in-memory `cmd/mockapi` (`maxReceivedHistory = 1000`) agar aman selama benchmark panjang dalam batas `mem_limit: 128m`.
+- **Otomasi Developer & CI (`Makefile`, `scripts/`, `.github/workflows/ci.yml`):**
+  - Menambahkan `make init` (`scripts/init-env.sh`), `make demo` (`scripts/demo.sh`), `make benchmark`, dan `make docs-check` (`scripts/docscheck` + unit test) yang juga dijalankan di CI untuk memverifikasi paritas heading/blok kode README dua bahasa dan validitas seluruh tautan Markdown lokal.
+- **Dokumentasi Dua Bahasa, Penyelarasan & Hygiene Open-Source:**
+  - Menyediakan README dua bahasa (`README.md` Inggris dan `README.id.md` Indonesia), menyelaraskan `docs/openapi.yaml` (`0.1.0`), `docs/reference/{api,errors,configuration}.md`, `docs/getting-started/*`, `docs/guides/*`, `docs/operations/*` (termasuk perintah backup/restore MySQL dan peringatan pertumbuhan data), dan menghapus label rancangan/belum siap pada panduan yang telah lulus uji.
+  - Menambahkan `LICENSE` (Apache-2.0), `CONTRIBUTING.md`, `SECURITY.md`, serta `.github/ISSUE_TEMPLATE/{bug_report,feature_request}.md`.
 
 ### 2026-12-17 — Phase M3: Reliability & Operations (Task 10)
 

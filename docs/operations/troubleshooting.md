@@ -1,6 +1,6 @@
 # Pemecahan masalah
 
-> Panduan diagnosis target MVP. Sesuaikan command log/service dengan nama service di `docker-compose.yml` aktual saat implementasi.
+Panduan diagnosis operasional untuk AlurJet `v0.1.0` (nama service sesuai `docker-compose.yml`: `api`, `worker`, `migrate`, `mysql`, `mock-api`).
 
 ## Diagnosa cepat
 

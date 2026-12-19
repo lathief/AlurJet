@@ -2,7 +2,7 @@
 
 Kirim satu objek JSON (kedalaman nesting maks 64 level) ke `POST /api/v1/webhooks/{slug}` dengan `Content-Type: application/json` (`charset=utf-8` opsional), token webhook khusus slug tujuan, dan `X-Event-ID`. Pilih event ID sepanjang 1–128 karakter ASCII tercetak tanpa spasi. Perbandingan ID peka huruf besar dan kecil dalam satu flow. Nama field harus unik dalam setiap objek, termasuk objek bersarang. Jika nama field berulang setelah escape JSON didecode, request menghasilkan `400 INVALID_JSON` tanpa menyimpan execution.
 
-| Kondisi | Perilaku yang direncanakan |
+| Kondisi | Perilaku |
 |---|---|
 | ID baru dan request valid | `202` setelah MySQL menyimpan execution |
 | ID dan byte body sama | `202` dengan execution ID yang sama (selama dalam jendela retensi 14 hari) |

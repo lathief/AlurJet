@@ -1,6 +1,6 @@
 # Verifikasi implementasi AlurJet
 
-> Perintah berikut adalah target implementasi. Jalankan setelah Go module, package, suite integrasi, dan Compose tersedia. Catat perintah yang benar-benar dijalankan di [worklog](worklog.md).
+> Perintah di bawah aktif untuk AlurJet `v0.1.0`. Jalankan sesuai jenis perubahan dan catat hasil verifikasi di [worklog](worklog.md).
 
 ## Jalur verifikasi
 

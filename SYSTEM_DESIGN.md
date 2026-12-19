@@ -1,8 +1,8 @@
 # AlurJet — System Design
 
 > **Target:** proyek portofolio **mid/senior backend developer**, bukan ESB enterprise.
-> **Status:** spesifikasi rancangan v0.1.0 (diselaraskan dengan ADR-001 s.d. ADR-009), belum implementasi.
-> **Updated:** 2026-12-09
+> **Status:** spesifikasi v0.1.0 (diselaraskan dengan ADR-001 s.d. ADR-009), telah diimplementasikan dan diverifikasi pada M0–M4.
+> **Updated:** 2026-12-19
 
 ## 1. Tujuan dan ruang lingkup
 

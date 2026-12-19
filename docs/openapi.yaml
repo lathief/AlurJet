@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: AlurJet HTTP API
-  version: 0.1.0-m3
+  version: 0.1.0
   description: >
-    Single source of truth for the AlurJet HTTP contract (ADR-009).
-    Phase M0 exposes /healthz (and /metrics on ALURJET_METRICS_ADDR);
-    Phase M1 adds /api/v1/flows CRUD with Admin Bearer authentication;
-    Phase M2 adds POST /api/v1/webhooks/{slug} with slug-bound token auth, deduplication, and soft quota;
-    Phase M3 adds execution list/detail inspection and dead-letter replay (ADR-008).
+    Single source of truth for the AlurJet v0.1.0 HTTP contract (ADR-009).
+    Covers readiness (/healthz), flow CRUD (/api/v1/flows), slug-bound webhook
+    ingestion with deduplication and soft capacity quota (/api/v1/webhooks/{slug}),
+    and execution inspection & dead-letter replay (/api/v1/executions, ADR-008).
+    Prometheus /metrics and /healthz are also exposed on ALURJET_METRICS_ADDR.
 servers:
   - url: http://localhost:8080
     description: Local API server
