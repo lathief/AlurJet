@@ -9,7 +9,7 @@ Flow `order-to-api` mewajibkan `order_id` dan `total`, lalu mengubah nama field 
 | `order_id` | `orderNumber` | `"ORD-001"` |
 | `total` | `amount` | `150000` |
 
-Target menerima POST ke `/orders` dengan outbound `Idempotency-Key` yang sama sepanjang retry dan replay. Untuk demo lokal, target yang direncanakan adalah mock receiver Compose. Periksa status HTTP target pada riwayat attempt dan status akhir AlurJet melalui [detail execution](../reference/api.md).
+Target menerima POST ke `/orders` dengan outbound `Idempotency-Key` yang sama sepanjang retry dan replay. Untuk demo lokal, target yang digunakan adalah mock receiver Compose (`mock-api`). Periksa status HTTP target pada riwayat attempt dan status akhir AlurJet melalui [detail execution](../reference/api.md).
 
 Lihat [konfigurasi flow YAML](../guides/flow-configuration.md) untuk aturan pemetaan.
 

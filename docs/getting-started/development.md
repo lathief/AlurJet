@@ -1,25 +1,31 @@
 # Panduan pengembangan
 
-> Panduan ini adalah target untuk repository yang sudah memiliki `go.mod`, `Makefile`, dan Compose. Perintah belum dijalankan terhadap runtime. Catat hasil verifikasi di [worklog](../ai/worklog.md).
+Panduan ini mencakup perintah pengembangan, pengujian, dan pemeriksaan dokumentasi untuk AlurJet `v0.1.0`. Catatan verifikasi rilis tersimpan di [worklog](../ai/worklog.md).
 
 ## Persyaratan
 
 | Alat | Versi |
 |---|---|
-| Go | 1.23 atau lebih baru |
+| Go | 1.23.1 atau lebih baru |
 | Docker dan Docker Compose | v2 |
-| golangci-lint | versi yang dipin di `Makefile` |
+| golangci-lint | `v2.1.6` (sesuai `.golangci.yml` v2 dan `.github/workflows/ci.yml`) |
 | GNU Make | opsional, perintah setara tersedia di bawah |
 
 ## Perintah harian
 
 | Target | Fungsi |
 |---|---|
-| `make fmt` | `gofmt` pada seluruh modul |
-| `make lint` | `golangci-lint run` memakai `.golangci.yml` (`govet`, `errcheck`, `staticcheck`, `gosec`) |
+| `make init` | Membuat `.env` dari `.env.example` dengan rahasia acak (tidak menimpa `.env` yang ada) |
+| `make fmt` | `gofmt -s -w .` pada seluruh modul |
+| `make lint` | `golangci-lint run ./...` memakai `.golangci.yml` (`govet`, `errcheck`, `staticcheck`, `gosec`) |
 | `make test` | `go test ./... -count=1` (tanpa database) |
-| `make test-integration` | Menjalankan tes MySQL, lihat bagian berikut |
+| `make test-race` | `go test -race ./... -count=1` |
+| `make test-integration` | Menjalankan tes MySQL 8.4 terisolasi, lihat bagian berikut |
+| `make docs-check` | Memverifikasi paritas `README.md`/`README.id.md` dan seluruh tautan Markdown lokal |
+| `make build` | Membangun binary `bin/alurjet` dan `bin/mockapi` |
 | `make up` / `make down` | `docker compose up --build -d` dan `docker compose down` |
+| `make demo` | Menjalankan alur demo happy-path terhadap stack Compose yang sedang berjalan |
+| `make benchmark` | Menjalankan beban k6 (`benchmarks/webhook_ingest.js`) lewat `grafana/k6:0.54.0` |
 
 ## Tes integrasi
 

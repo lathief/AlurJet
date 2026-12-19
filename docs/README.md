@@ -2,7 +2,7 @@
 
 AlurJet menerima webhook, memvalidasi dan memetakan JSON, lalu mengirim hasilnya ke API tujuan melalui worker.
 
-> **Status:** dokumentasi ini menjelaskan rancangan v0.1.0 berdasarkan [desain sistem](../SYSTEM_DESIGN.md). Perintah, respons API, dan contoh konfigurasi masih perlu diverifikasi terhadap runtime.
+> **Status:** dokumentasi ini menjelaskan kontrak dan operasional `v0.1.0` berdasarkan [desain sistem](../SYSTEM_DESIGN.md) yang telah diimplementasikan dan diverifikasi terhadap runtime Docker Compose serta tes integrasi MySQL 8.4.
 
 ## Mulai menggunakan AlurJet
 
@@ -30,6 +30,7 @@ AlurJet menerima webhook, memvalidasi dan memetakan JSON, lalu mengirim hasilnya
 - [Pemantauan dan log](operations/monitoring.md)
 - [Pemecahan masalah](operations/troubleshooting.md)
 - [Keamanan operasional](operations/security.md)
+- [Benchmark awal v0.1.0](benchmarks.md)
 - [Pertanyaan umum](faq.md)
 
 ## Review dan perencanaan
@@ -41,14 +42,14 @@ AlurJet menerima webhook, memvalidasi dan memetakan JSON, lalu mengirim hasilnya
 ## Pengembangan
 
 - [Paket kerja awal](ai/implementation-plan.md), [matriks verifikasi](ai/verification.md), dan [handoff](ai/worklog.md).
-- [Catatan keputusan](ai/decisions.md), [changelog](../CHANGELOG.md), dan [backlog setelah MVP](post-mvp.md).
+- [Catatan keputusan](ai/decisions.md), [changelog](../CHANGELOG.md), [panduan kontribusi](../CONTRIBUTING.md), [kebijakan keamanan](../SECURITY.md), [lisensi Apache-2.0](../LICENSE), dan [backlog setelah MVP](post-mvp.md).
 
 ## Status dan konvensi
 
 - Gunakan `localhost:8080` untuk demo lokal dan HTTPS untuk akses lewat jaringan.
 - Jalankan contoh terminal dari root proyek. Isi placeholder dan variabel menggunakan nilai lingkungan Anda.
 - `202 Accepted` menunjukkan execution sudah tersimpan. Periksa detail execution untuk melihat hasil pengiriman.
-- Kontrak API HTTP tunggal direncanakan di `docs/openapi.yaml` (tanpa Swaggo, lihat [ADR-009](ai/decisions.md)).
+- Kontrak API HTTP tunggal tersedia di [`docs/openapi.yaml`](openapi.yaml) (`v0.1.0`, tanpa Swaggo, lihat [ADR-009](ai/decisions.md)).
 
 ## Pemeliharaan dokumentasi
 

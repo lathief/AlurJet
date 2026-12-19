@@ -35,7 +35,8 @@ Isi kartu di bawah telah diselaraskan dengan [ADR-007](decisions.md), [ADR-008](
 | ALJ-06 | M2 | Konektor HTTP outbound dan kebijakan jaringan | Selesai (merged ke `master`, PR #9) |
 | ALJ-07 | M2 | Worker: claim, finalisasi, dan retry | Selesai (merged ke `master`, PR #9) |
 | ALJ-08 | M2 | Recovery lease dan gate M2 | Selesai (merged ke `master`, PR #9) |
-| Task 10 | M3 | Execution list/detail/replay API (`use_current_flow`), retensi 14 hari, dan tes reliabilitas lanjutan | Selesai (branch `feat/m3-reliability-operations`) |
+| Task 10 | M3 | Execution list/detail/replay API (`use_current_flow`), retensi 14 hari, dan tes reliabilitas lanjutan | Selesai (merged ke `master`, PR #10) |
+| Task 2 & 11 | M4 | README dua bahasa (`docs-check`), `make init`/`make demo`, benchmark k6, hygiene OSS, dan penyelarasan rilis `v0.1.0` | Selesai (branch `feat/m4-docs-benchmark-v010`) |
 
 Status yang valid: `Direncanakan`, `Dikerjakan`, `Selesai`, `Diblokir`. Ubah menjadi `Selesai` hanya setelah verifikasi kartu terkait tercatat di worklog.
 

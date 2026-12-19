@@ -1,6 +1,6 @@
 # Melacak execution dan riwayat attempt
 
-> Dokumen ini menerangkan **perilaku target MVP**, bukan fitur yang telah diverifikasi berjalan.
+Panduan ini menjelaskan siklus hidup execution, klasifikasi retry, dan alur replay pada AlurJet `v0.1.0`.
 
 ## Alur penggunaan
 
@@ -35,7 +35,7 @@
 
 ## Kapan retry berjalan?
 
-Default rancangan memberi **3 attempts**, dengan backoff eksponensial (awal 2 detik, cap 60 detik) ditambah **jitter ±20%**. Timeout, HTTP `408`, `429`, `5xx`, dan kegagalan transport sementara dapat dicoba lagi; pada `429`/`503`, header `Retry-After` dari target dihormati hingga cap `60s` ([ADR-009](../ai/decisions.md)). Error validasi, redirect, dan sebagian besar `4xx` langsung menuju `dead_letter`. Jika worker mati, recovery menutup attempt sebagai `lease_expired`. Jatah yang tersisa menentukan apakah execution dijadwalkan ulang atau berakhir `dead_letter`.
+Default `v0.1.0` memberi **3 attempts**, dengan backoff eksponensial (awal 2 detik, cap 60 detik) ditambah **jitter ±20%**. Timeout, HTTP `408`, `429`, `5xx`, dan kegagalan transport sementara dapat dicoba lagi; pada `429`/`503`, header `Retry-After` dari target dihormati hingga cap `60s` ([ADR-009](../ai/decisions.md)). Error validasi, redirect, dan sebagian besar `4xx` langsung menuju `dead_letter`. Jika worker mati, recovery menutup attempt sebagai `lease_expired`. Jatah yang tersisa menentukan apakah execution dijadwalkan ulang atau berakhir `dead_letter`.
 
 Perhatian: **at-least-once** berarti suatu HTTP request bisa terkirim dua kali dalam skenario crash/network. Target API yang mengubah data sebaiknya menghormati `Idempotency-Key` dari AlurJet. Jaminan terhadap efek ganda bergantung pada berapa lama target menyimpan key.
 

@@ -1,6 +1,6 @@
 # Referensi API HTTP
 
-> **Proposed contract / belum live.** Kontrak OpenAPI tunggal akan dipelihara di `docs/openapi.yaml` (tanpa Swaggo, lihat [ADR-009](../ai/decisions.md)). Gunakan contoh ini sebagai target API tests.
+Kontrak OpenAPI 3.1 tunggal dipelihara di [`docs/openapi.yaml`](../openapi.yaml) (`v0.1.0`, tanpa Swaggo, lihat [ADR-009](../ai/decisions.md)). Seluruh endpoint di bawah telah diimplementasikan dan terverifikasi lewat unit test, tes integrasi MySQL 8.4, dan Quickstart Docker Compose.
 
 **Base URL (local):** `http://localhost:8080`  
 **Management auth:** `Authorization: Bearer <ALURJET_ADMIN_API_KEY>`  
@@ -82,7 +82,6 @@ Webhook baru dapat menerima `429 FLOW_CAPACITY_EXCEEDED` dengan `Retry-After: 5`
   - Filter `flow` untuk slug yang belum terdaftar mengembalikan `200` dengan `data: []` dan `meta.total: 0` ([ADR-009](../ai/decisions.md)).
 - Detail: `GET /api/v1/executions/{id}` memakai `public_id` (UUID v4). Path `{id}` yang bukan UUID valid menghasilkan `400 INVALID_PARAMETER`; UUID valid yang tidak ditemukan menghasilkan `404 EXECUTION_NOT_FOUND`. Field `data` berisi `execution_id`, `flow_slug`, `status`, `attempts`, `last_error`, `replayed_from_id` (UUID `public_id` parent hasil self-join, atau `null` jika bukan replay atau parent sudah terhapus retensi), `created_at`, `updated_at`, dan `attempt_history`. Setiap entri riwayat memuat `attempt`, `status`, `http_status`, `error_code`, `started_at`, dan `finished_at`. Field tanpa nilai bernilai `null`.
 - Jangan kembalikan payload lengkap, hasil transform, nilai header, atau token dalam response list/detail pada MVP. Operator memakai log dan `execution_id` untuk debugging.
-- Endpoint list/detail dan replay dibuat pada milestone M3.
 
 Contoh detail:
 

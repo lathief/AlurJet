@@ -1,6 +1,6 @@
 # Error HTTP dan retry
 
-> Referensi ini mendokumentasikan kontrak yang direncanakan.
+Referensi ini mendokumentasikan katalog kode error HTTP, urutan validasi webhook, dan klasifikasi retry `v0.1.0` yang selaras dengan `internal/domain/errors.go`, `internal/domain/flow.go`, dan [`docs/openapi.yaml`](../openapi.yaml).
 
 ## Format respons error
 

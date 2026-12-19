@@ -2,7 +2,7 @@
 
 ## Apakah panduan ini sudah bisa dijalankan?
 
-Dokumen ini menjelaskan rancangan v0.1.0. Perintah akan dapat diuji setelah server Go, migrasi, worker, dan Docker Compose tersedia. Lihat [roadmap](../ROADMAP.md).
+Ya. AlurJet `v0.1.0` sudah dapat dijalankan lokal dengan Docker Compose (`make init && docker compose up --build -d && make demo`). Lihat [panduan cepat](getting-started/quickstart.md) dan [roadmap](../ROADMAP.md).
 
 ## Apa arti `202 Accepted`?
 

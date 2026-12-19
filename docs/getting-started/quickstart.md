@@ -1,6 +1,6 @@
 # Panduan cepat menjalankan flow pertama
 
-> Contoh ini adalah panduan acceptance test v0.1.0. Seluruh endpoint bagian 1–6 (flow, webhook, mock receiver, execution list/detail, dan replay) sudah tersedia sejak M3; verifikasi end-to-end bersih untuk rilis v0.1.0 diselesaikan di M4.
+Panduan ini telah diverifikasi end-to-end dari volume Docker Compose kosong pada `v0.1.0`. Untuk menjalankan alur happy-path (langkah 1–4) secara otomatis dalam satu perintah, jalankan `make demo`.
 
 Selesaikan [instalasi lokal](installation.md) dan jalankan perintah berikut dari root proyek. Contoh memakai bash. Pada Windows gunakan Git Bash atau WSL, lihat [panduan pengembangan](development.md#windows).
 
@@ -44,17 +44,17 @@ Respons target `202 Accepted`:
 
 `202` berarti diterima dan sudah **disimpan**, bukan berarti outbound HTTP selesai.
 
-## 3. Periksa hasil pada mock (M2)
+## 3. Periksa hasil pada mock
 
-Mock receiver mencatat setiap POST yang diterima. Port mock dipublikasikan hanya ke loopback untuk demo.
+Mock receiver mencatat setiap POST yang diterima (hingga 1.000 entri terbaru). Port mock dipublikasikan hanya ke loopback untuk demo.
 
 ```bash
 curl http://127.0.0.1:8081/_received
 ```
 
-Respons memuat body `{"amount":150000,"orderNumber":"ORD-001"}` (urutan key deterministik) dan header `Idempotency-Key` yang sama pada setiap retry. Status akhir dan riwayat attempt dapat diperiksa melalui endpoint execution di langkah 4 maupun log worker (`docker compose logs worker`).
+Respons memuat body `{"amount":150000,"orderNumber":"ORD-001"}` (urutan key deterministik) dan header `Idempotency-Key` yang sama pada setiap retry. Status akhir dan riwayat attempt dapat diperiksa melalui endpoint execution di langkah 4, metrik Prometheus (`http://127.0.0.1:9090/metrics` untuk API dan `http://127.0.0.1:9091/metrics` untuk worker), maupun log worker (`docker compose logs worker`).
 
-## 4. Periksa execution (M3)
+## 4. Periksa execution
 
 ```bash
 curl -H "Authorization: Bearer ${ALURJET_ADMIN_API_KEY}" \
@@ -68,17 +68,17 @@ Status akan berubah dari `pending` menjadi `running`, lalu `succeeded`, `retry_s
 
 ## 5. Coba error dan retry
 
-Setelah Compose dan mock receiver tersedia, jalankan target dalam mode gagal sekali.
+Jalankan target mock dalam mode gagal sekali:
 
 ```bash
 ALURJET_MOCK_MODE=fail_once docker compose up -d mock-api
 ```
 
-Kirim ulang perintah webhook dengan **ID event baru** (misalnya `demo-order-002`). Untuk outbound key baru, mock mengembalikan `500` pada POST pertama dan `200` pada berikutnya. Periksa `GET /_received` untuk melihat dua POST dengan key yang sama. Setelah M3, periksa juga riwayat attempt dan status akhir `succeeded`.
+Kirim ulang perintah webhook dengan **ID event baru** (misalnya `demo-order-002`). Untuk outbound key baru, mock mengembalikan `500` pada POST pertama dan `200` pada berikutnya. Periksa `GET /_received` untuk melihat dua POST dengan `idempotency_key` yang sama, lalu periksa detail execution untuk melihat riwayat 2 attempt dan status akhir `succeeded`.
 
-Untuk membuat dead-letter, jalankan `ALURJET_MOCK_MODE=always_fail docker compose up -d mock-api`, lalu kirim event lain dengan ID baru (misalnya `demo-order-003`). Tunggu hingga jatah attempt habis. Sebelum replay, pulihkan target dengan `ALURJET_MOCK_MODE=success docker compose up -d mock-api`.
+Untuk membuat dead-letter, jalankan `ALURJET_MOCK_MODE=always_fail docker compose up -d mock-api`, lalu kirim event lain dengan ID baru (misalnya `demo-order-003`). Tunggu hingga jatah 3 attempt habis (`status: "dead_letter"`). Sebelum replay, pulihkan target dengan `ALURJET_MOCK_MODE=success docker compose up -d mock-api`.
 
-## 6. Replay execution dead-letter (M3)
+## 6. Replay execution dead-letter
 
 Isi `EXECUTION_ID` dengan ID execution `dead_letter`, lalu kirim request replay:
 

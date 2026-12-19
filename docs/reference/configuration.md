@@ -5,7 +5,7 @@ Tabel ini mengikuti nilai contoh di [.env.example](../../.env.example). Nilai co
 | Variabel | Nilai contoh | Kegunaan |
 |---|---|---|
 | `ALURJET_HTTP_ADDR` | `:8080` | Alamat listener API |
-| `ALURJET_METRICS_ADDR` | `:9090` | Alamat listener `/metrics` dan `/healthz` pada API dan worker (`0.0.0.0:9090` di dalam kontainer, dipublikasikan ke `127.0.0.1` di Compose) |
+| `ALURJET_METRICS_ADDR` | `:9090` | Alamat listener `/metrics` dan `/healthz` pada API dan worker (`0.0.0.0:9090` di dalam kontainer; dipublikasikan ke `127.0.0.1:9090` untuk API dan `127.0.0.1:9091` untuk worker pada Compose) |
 | `ALURJET_MYSQL_HOST`, `ALURJET_MYSQL_PORT` | `mysql`, `3306` | Host dan port MySQL untuk API, worker, serta migrator |
 | `ALURJET_MYSQL_DATABASE`, `ALURJET_MYSQL_USER` | `alurjet`, `alurjet` | Database dan user bersama. Compose memakai nilai yang sama untuk menyiapkan MySQL |
 | `ALURJET_MYSQL_PASSWORD` | Placeholder | Password user aplikasi dan migrator (mendukung `ALURJET_MYSQL_PASSWORD_FILE`). Ganti sebelum volume demo diinisialisasi |

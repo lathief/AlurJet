@@ -1,23 +1,24 @@
 # AlurJet
 
-> **A lightweight, self-hosted integration engine for connecting APIs, transforming data, and reliably processing events through declarative workflows.**
+[English](README.md) | [Bahasa Indonesia](README.id.md)
 
-AlurJet adalah proyek open-source berbasis **Go + Fiber + MySQL** untuk menerima webhook, memvalidasi payload JSON, mengubah field, dan mengirimkannya ke HTTP API lain. Eksekusi diproses di background, memiliki retry dan riwayat status yang bisa diperiksa.
+> **A lightweight, self-hosted integration engine for connecting APIs, transforming data, and reliably processing events through declarative YAML workflows.**
 
-> **Status: pengembangan aktif (Phase M0–M3 selesai; M4 rilis v0.1.0 tersisa).** Pondasi Go/Fiber, migrasi SQL tertanam (`alurjet migrate`), `/healthz`, `/metrics`, parser YAML strict & engine `validate`/`transform`, CRUD `/api/v1/flows`, webhook ingest (`POST /api/v1/webhooks/{slug}` dengan dedup & kuota lunak), background worker (`SKIP LOCKED`, fencing token, retry jitter/`Retry-After`, recovery lease, retensi 14 hari), outbound HTTP connector + SSRF CIDR defense, execution list/detail & replay API (`use_current_flow`), `mock-api`, Docker Compose, dan CI sudah tersedia. Finalisasi dokumentasi, benchmark k6, `make demo`, dan rilis `v0.1.0` dijadwalkan pada M4 ([Roadmap](ROADMAP.md)).
+AlurJet is an open-source backend built with **Go + Fiber + MySQL 8.4** for receiving webhooks, validating JSON payloads, transforming fields while preserving exact JSON number precision, and delivering them to downstream HTTP APIs via a durable MySQL queue (`FOR UPDATE SKIP LOCKED`) with lease fencing, retries, dead-letter handling, and manual replay.
 
-## Fitur MVP (target v0.1.0)
+> **Status: `v0.1.0` ready (M0–M4 implemented and verified end-to-end).** Built for backend engineers and integrators who need reliable at-least-once webhook delivery without running Kafka or a distributed broker. Target onboarding time: **under 10 minutes** from `git clone` to first delivered webhook via Docker Compose ([Quickstart](docs/getting-started/quickstart.md) | [Roadmap](ROADMAP.md)).
 
-- Flow linear urutan tetap: `validate? -> transform? -> HTTP POST` lewat YAML.
-- Management API untuk membuat, memperbarui, dan melihat flow.
-- MySQL untuk menyimpan flow, execution sebagai antrean (`SKIP LOCKED`), riwayat percobaan, dan retensi data terminal (default 14 hari).
-- Background worker dengan retry terbatas (jitter & `Retry-After`), DLQ status, dan replay manual (termasuk opsi `use_current_flow=true`).
-- Admin API key dan token webhook unik per flow, dikelola lewat konfigurasi server (mendukung `*_FILE`).
-- JSON logs (`slog` + `X-Request-ID`), Prometheus `/metrics`, kontrak OpenAPI statis (`docs/openapi.yaml`), unit/integration tests, Docker Compose.
+## Features (v0.1.0)
 
-**Belum termasuk:** visual builder, Kafka/NATS, multi-tenant, RBAC, plugin SDK, distributed tracing, dan connector selain HTTP.
+- Declarative linear flows in YAML (`validate? -> transform? -> HTTP POST`) with strict parsing, 64-field transform cap, and exact JSON number token preservation.
+- Admin Management API (`POST/GET/PUT /api/v1/flows`, `GET /api/v1/executions`, `GET /api/v1/executions/{id}`, `POST /api/v1/executions/{id}/replay`) with static OpenAPI 3.1 contract ([`docs/openapi.yaml`](docs/openapi.yaml)).
+- Durable MySQL 8.4 queue (`BIGINT` PK + UUID `public_id`, `FOR UPDATE SKIP LOCKED`, `READ COMMITTED`) with soft per-flow active capacity quota (`429 FLOW_CAPACITY_EXCEEDED`), raw-body SHA-256 webhook deduplication, and batched 14-day terminal retention.
+- Background worker with optimistic lease fencing, automatic expired-lease recovery, exponential backoff + ±20% jitter, `Retry-After` cap (`60s`), outbound SSRF CIDR defense, and dispatch-time `${ALURJET_FLOW_*}` target header resolution (never persisted or logged).
+- Operational readiness: embedded SQL migrations (`alurjet migrate`), `*_FILE` Docker secret loading, structured JSON `slog` logs with `X-Request-ID`, Prometheus `/metrics` & `/healthz`, `make init`, `make demo`, and reproducible k6 benchmarks ([`docs/benchmarks.md`](docs/benchmarks.md)).
 
-## Ilustrasi alur
+**Not in v0.1.0:** visual workflow builder, Kafka/NATS, multi-tenancy, RBAC, plugin SDK, distributed tracing, and non-HTTP connectors.
+
+## Architecture Flow
 
 ```mermaid
 flowchart LR
@@ -29,53 +30,51 @@ flowchart LR
   D -->|Status, Retry, DLQ| C
 ```
 
-## Quickstart (setelah aplikasi tersedia)
+## Quickstart
 
-Persyaratan: Docker dan Docker Compose. Siapkan konfigurasi dan jalankan service:
+Requirements: Docker and Docker Compose (optional: GNU Make / Git Bash). Initialize random local secrets, start the stack, and run the end-to-end demo:
 
 ```bash
-cp .env.example .env
-# Ganti key, token, kedua password MySQL, dan periksa origin tujuan.
+make init
 docker compose up --build -d
 curl --fail http://localhost:8080/healthz
+make demo
 ```
 
-Berikutnya ikuti [Panduan cepat](docs/getting-started/quickstart.md) untuk mengimpor flow, mengirim webhook, dan memeriksa hasilnya. Contoh flow ada di [`docs/examples/order-to-api.yaml`](docs/examples/order-to-api.yaml).
+Without `make`, copy `.env.example` to `.env`, replace the placeholder secrets (`>= 32` characters for API keys/tokens), run `docker compose up --build -d`, and follow the step-by-step [Quickstart guide](docs/getting-started/quickstart.md) (including retry, dead-letter, and replay scenarios). Sample flow: [`docs/examples/order-to-api.yaml`](docs/examples/order-to-api.yaml).
 
-## Dokumentasi
+## Documentation
 
-Mulai dari [indeks dokumentasi](docs/README.md) untuk melihat panduan integrasi, referensi, dan operasional.
+Full guides and references live in [`docs/README.md`](docs/README.md) (currently written in Indonesian; key English docs are scheduled for `v1.0.0`).
 
-| Kebutuhan | Dokumen |
+| Need | Document |
 |---|---|
-| Mulai dari nol dan coba flow pertama | [Panduan cepat](docs/getting-started/quickstart.md) |
-| Memahami flow, execution, retry, dan DLQ | [Pelacakan execution](docs/guides/tracking-executions.md) |
-| Menulis konfigurasi YAML | [Konfigurasi flow](docs/guides/flow-configuration.md) |
-| Endpoint dan format request/response | [Referensi API](docs/reference/api.md) |
-| Struktur code, database dan layer | [System Design](SYSTEM_DESIGN.md) dan [Skema database](docs/reference/database.md) |
-| Menyiapkan lingkungan pengembangan (termasuk Windows) | [Panduan pengembangan](docs/getting-started/development.md) |
-| Masalah umum dan solusinya | [Pemecahan masalah](docs/operations/troubleshooting.md) |
-| Tahapan implementasi & batasan MVP | [Roadmap](ROADMAP.md) |
-| Menyiapkan pekerjaan agent implementasi | [Paket kerja agent](docs/ai/implementation-plan.md) dan [AGENTS.md](AGENTS.md) |
-| Meninjau perubahan blueprint | [Changelog](CHANGELOG.md) |
-| Menilai pekerjaan setelah MVP | [Backlog setelah MVP](docs/post-mvp.md) |
+| First run & E2E walkthrough | [Quickstart](docs/getting-started/quickstart.md) |
+| Flow, execution states, retry & DLQ | [Tracking executions](docs/guides/tracking-executions.md) |
+| YAML DSL specification | [Flow configuration](docs/guides/flow-configuration.md) |
+| HTTP endpoints, errors & OpenAPI | [API reference](docs/reference/api.md), [Errors](docs/reference/errors.md), [`docs/openapi.yaml`](docs/openapi.yaml) |
+| Architecture & database schema | [System Design](SYSTEM_DESIGN.md) & [Database schema](docs/reference/database.md) |
+| Local development (including Windows) | [Development guide](docs/getting-started/development.md) |
+| Load test & latency numbers | [Benchmarks](docs/benchmarks.md) |
+| Deployment, backup & troubleshooting | [Deployment](docs/operations/deployment.md) & [Troubleshooting](docs/operations/troubleshooting.md) |
+| Release roadmap & MVP boundaries | [Roadmap](ROADMAP.md) & [Post-MVP backlog](docs/post-mvp.md) |
+| Agent rules & design decisions | [AGENTS.md](AGENTS.md), [ADRs](docs/ai/decisions.md), [Changelog](CHANGELOG.md) |
 
-## Tech stack
+## Tech Stack
 
-- Go, Fiber (HTTP controller), Clean Architecture pragmatis: **Controller -> Usecase -> Repository**.
-- MySQL (flow storage dan durable queue sederhana).
-- `slog` (JSON + `request_id`) dan Prometheus `/metrics` untuk observabilitas; kontrak OpenAPI statis (`docs/openapi.yaml`).
-- Docker Compose untuk demo lokal; `go test` untuk testing.
+- **Go 1.23+**, **Fiber v2** (HTTP controllers only), pragmatic Clean Architecture: **Controller -> Usecase -> Repository**.
+- **MySQL 8.4 LTS** (`database/sql` + `go-sql-driver/mysql`, `golang-migrate` via `go:embed`) for flow storage and durable queueing.
+- **`log/slog`** (JSON + `request_id`) and **Prometheus `/metrics`** (`:9090` API / `:9091` worker in Compose); static **`docs/openapi.yaml`**.
+- **Docker Compose** (multi-stage distroless non-root image) + **GitHub Actions CI** (`gofmt`, `go vet`, `golangci-lint`, `-race` unit tests, `docs-check`, MySQL 8.4 integration tests).
 
-## Batasan penting
+## Known Limitations
 
-- **At-least-once delivery**: request ke target dapat dikirim ulang. Gunakan `X-Event-ID` inbound dan dukungan idempotency dari target jika tersedia.
-- `202 Accepted` berarti **berhasil disimpan**, belum tentu sudah terkirim ke target.
-- Flow hanya step berurutan; belum ada percabangan/loop.
-- Header autentikasi ke target didukung lewat `headers` dengan placeholder `${ALURJET_FLOW_*}`. Nilainya dibaca dari environment worker saat dispatch dan tidak disimpan di database.
-- Kontrak inbound v0.1.0 mewajibkan header `X-Webhook-Token` dan `X-Event-ID` (penyedia seperti GitHub/Stripe didukung mulai v0.2.0). Jendela deduplikasi sama dengan masa retensi (default 14 hari).
-- Jangan gunakan untuk payload sensitif/production sebelum security, backup, dan load tests selesai.
+- **At-least-once delivery:** outbound requests may be delivered more than once during worker crashes or network timeouts; fencing tokens protect DB state, while target idempotency relies on the outbound `Idempotency-Key` header.
+- **`202 Accepted` means persisted, not delivered:** inspect `GET /api/v1/executions/{id}` or worker logs to confirm delivery.
+- **Inbound contract (v0.1.0):** webhooks require `X-Webhook-Token` and `X-Event-ID` headers; provider-native formats (GitHub/Stripe HMAC & configurable event IDs) and DB-managed tokens arrive in `v0.2.0`.
+- **Soft per-flow quota & retention window:** concurrent ingest requests may slightly exceed `ALURJET_MAX_ACTIVE_PER_FLOW` by concurrency level without row-locking the flow table; webhook deduplication spans `ALURJET_RETENTION_DAYS` (default 14 days).
+- **Pre-production notice:** place AlurJet behind TLS and reverse-proxy rate limiting outside local demos, and avoid sensitive production payloads until `v0.2.0+` security hardening and full threat-model review are completed.
 
-## Kontribusi dan lisensi
+## Contributing and License
 
-Panduan kontribusi dan berkas lisensi dijadwalkan pada milestone rilis. Lisensi yang direncanakan adalah **Apache-2.0**. Lihat [roadmap](ROADMAP.md).
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under the [Apache-2.0 License](LICENSE).

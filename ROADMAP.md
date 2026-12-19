@@ -1,7 +1,7 @@
 # AlurJet — Roadmap (Mid/Senior Backend Scope)
 
 > **Target:** v0.1.0 sebagai proyek open-source/portfolio yang dapat dijalankan dan diuji. Estimasi 6–8 minggu untuk solo developer part-time; fleksibel menurut waktu yang tersedia.
-> **Status:** implementation plan, bukan checklist fitur yang sudah selesai.
+> **Status:** M0–M4 (`v0.1.0`) selesai diimplementasikan dan diverifikasi; siap di-tag `v0.1.0` setelah PR M4 di-merge ke `master`. Item `v0.2.0`–`v1.0.0` masih berstatus rencana.
 
 ## Fokus v0.1.0
 
@@ -82,15 +82,15 @@ Estimasi total sekitar 16 minggu solo part-time dan belum divalidasi: Fase A 2 h
 
 ## M4 — Docs, Tests, and Release
 
-- [ ] Pastikan semua contoh di `docs/getting-started/quickstart.md` bisa dijalankan **persis** seperti tertulis.
-- [ ] Selaraskan `docs/reference/api.md` dan `docs/reference/errors.md` dengan `docs/openapi.yaml`.
-- [ ] Verifikasi `docs/guides/tracking-executions.md` + `docs/operations/troubleshooting.md` dengan skenario nyata.
-- [ ] Tambahkan unit tests/controller tests, integration MySQL tests, E2E happy path.
-- [ ] Setup GitHub Actions minimal: format, tests, build.
-- [ ] Tambahkan `CONTRIBUTING.md`, `SECURITY.md`, Apache-2.0 `LICENSE`, issue template sederhana.
-- [ ] Tulis catatan backup dan restore MySQL serta peringatan pertumbuhan data di `docs/operations/deployment.md`.
-- [ ] Demo video/GIF opsional; tag **v0.1.0** setelah kriteria terpenuhi.
-- [ ] Hapus label “blueprint/belum siap” pada petunjuk yang benar-benar sudah lulus uji.
+- [x] Pastikan semua contoh di `docs/getting-started/quickstart.md` bisa dijalankan **persis** seperti tertulis.
+- [x] Selaraskan `docs/reference/api.md` dan `docs/reference/errors.md` dengan `docs/openapi.yaml`.
+- [x] Verifikasi `docs/guides/tracking-executions.md` + `docs/operations/troubleshooting.md` dengan skenario nyata.
+- [x] Tambahkan unit tests/controller tests, integration MySQL tests, E2E happy path.
+- [x] Setup GitHub Actions minimal: format, tests, build.
+- [x] Tambahkan `CONTRIBUTING.md`, `SECURITY.md`, Apache-2.0 `LICENSE`, issue template sederhana.
+- [x] Tulis catatan backup dan restore MySQL serta peringatan pertumbuhan data di `docs/operations/deployment.md`.
+- [ ] Demo video/GIF opsional; tag **v0.1.0** setelah PR M4 di-merge ke `master`.
+- [x] Hapus label “blueprint/belum siap” pada petunjuk yang benar-benar sudah lulus uji.
 
 **Done when:** orang baru bisa clone, configure, run, kirim contoh webhook, dan mengetahui statusnya tanpa bertanya ke pembuat.
 
