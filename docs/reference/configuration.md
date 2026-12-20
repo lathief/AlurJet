@@ -11,9 +11,9 @@ Tabel ini mengikuti nilai contoh di [.env.example](../../.env.example). Nilai co
 | `ALURJET_MYSQL_PASSWORD` | Placeholder | Password user aplikasi dan migrator (mendukung `ALURJET_MYSQL_PASSWORD_FILE`). Ganti sebelum volume demo diinisialisasi |
 | `ALURJET_MYSQL_ROOT_PASSWORD` | Placeholder | Password root yang terpisah, hanya untuk inisialisasi service MySQL pada Compose demo |
 | `ALURJET_ADMIN_API_KEY` | Placeholder | Rahasia untuk management API (mendukung `ALURJET_ADMIN_API_KEY_FILE`) |
-| `ALURJET_WEBHOOK_TOKENS_JSON` | `{"order-to-api":"<token>"}` | Peta slug ke token unik untuk proses API (mendukung `ALURJET_WEBHOOK_TOKENS_JSON_FILE`). Siapkan token untuk setiap flow yang menerima webhook |
+| `ALURJET_WEBHOOK_TOKENS_JSON` | `{"order-to-api":"<token>"}` | Peta slug ke token unik untuk proses API (default `{}` bila kosong; mendukung `ALURJET_WEBHOOK_TOKENS_JSON_FILE`). Siapkan token untuk setiap flow yang menerima webhook |
 | `ALURJET_FLOW_TARGET_URL` | `http://mock-api:8081` | Origin yang dipakai oleh flow contoh |
-| `ALURJET_ALLOWED_ORIGINS` | `http://mock-api:8081` | Allowlist origin (comma-separated, tanpa path/trailing slash; dinormalisasi lowercase dan port default) |
+| `ALURJET_ALLOWED_ORIGINS` | `http://mock-api:8081` | Allowlist origin (default kosong; comma-separated, tanpa path/trailing slash; dinormalisasi lowercase dan port default) |
 | `ALURJET_DEV_PRIVATE_ORIGIN` | `http://mock-api:8081` | Pengecualian satu origin untuk demo privat. Kosongkan di luar demo |
 | `ALURJET_MOCK_MODE` | `success` | Mode mock receiver. Pilihan lain adalah `fail_once` dan `always_fail` |
 | `ALURJET_WORKER_POLL_INTERVAL` | `2s` | Interval polling worker saat antrean kosong |
@@ -24,10 +24,10 @@ Tabel ini mengikuti nilai contoh di [.env.example](../../.env.example). Nilai co
 | `ALURJET_MAX_ACTIVE_PER_FLOW` | `250` | Kuota lunak per flow untuk execution aktif (`pending` dan `running`) |
 | `ALURJET_WORKER_CONCURRENCY` | `4` | Jumlah attempt paralel per proses worker |
 | `ALURJET_RETENTION_DAYS` | `14` | Masa simpan execution terminal (`succeeded`, `dead_letter`) dalam hari (`0` menonaktifkan). Menentukan jendela dedup |
-| `ALURJET_MYSQL_MAX_OPEN_CONNS` | `20` | Batas koneksi terbuka ke MySQL per proses (`MaxIdleConns` & `ConnMaxLifetime` diatur otomatis oleh aplikasi) |
+| `ALURJET_MYSQL_MAX_OPEN_CONNS` | `20` | Batas koneksi terbuka ke MySQL per proses (`MaxIdleConns = max(MaxOpenConns/2, 1)` & `ConnMaxLifetime = 5m` diatur otomatis) |
 | `ALURJET_MOCK_PORT` | `8081` | Port mock receiver di jaringan Compose (dipublikasikan ke `127.0.0.1:8081` untuk demo) |
-| `ALURJET_FLOW_*` (mis. `ALURJET_FLOW_TARGET_TOKEN`) | Placeholder | Variabel yang dirujuk flow. Dipakai untuk URL (saat import) dan `headers` (saat dispatch). API dan worker harus menerima nilai yang sama |
-| `ALURJET_LOG_LEVEL` | `info` | Level log aplikasi |
+| `ALURJET_FLOW_*` (mis. `ALURJET_FLOW_TARGET_TOKEN`) | Placeholder | Variabel yang dirujuk flow (mendukung `<VAR>_FILE`). Dipakai untuk URL (saat import) dan `headers` (saat dispatch). API dan worker harus menerima nilai yang sama |
+| `ALURJET_LOG_LEVEL` | `info` | Level log aplikasi (`debug`, `info`, `warn`/`warning`, `error`) |
 
 ### Parameter tuning opsional (punya default di aplikasi)
 
@@ -43,6 +43,7 @@ Variabel berikut tidak wajib diisi di `.env`; cukup ubah bila diperlukan:
 
 ### Validasi startup & konvensi rahasia
 
+- Variabel wajib tanpa default pada binary aplikasi: `ALURJET_MYSQL_PASSWORD` (juga untuk `alurjet migrate`) dan `ALURJET_ADMIN_API_KEY` (untuk `alurjet api`/`worker`); `ALURJET_MYSQL_ROOT_PASSWORD` hanya dipakai oleh service `mysql` di `docker-compose.yml`.
 - Batas ukuran dan kapasitas harus positif; `ALURJET_RETENTION_DAYS >= 0`.
 - `ALURJET_ADMIN_API_KEY` dan setiap token webhook harus acak dan minimal 32 karakter, unik antar slug, dan berbeda dari admin key; startup gagal (exit nonnol tanpa mencetak nilai rahasia) bila tidak terpenuhi.
 - Wajib `0 < ALURJET_WORKER_ATTEMPT_TIMEOUT < ALURJET_WORKER_LEASE_DURATION` dan `ALURJET_SHUTDOWN_TIMEOUT >= ALURJET_WORKER_ATTEMPT_TIMEOUT + 10s`.

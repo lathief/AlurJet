@@ -22,6 +22,8 @@ Referensi ini mendokumentasikan katalog kode error HTTP, urutan validasi webhook
 | 401 | `UNAUTHORIZED` | Admin key atau webhook token salah, atau slug webhook tanpa binding token. Pesan sama untuk semua sebab |
 | 404 | `FLOW_NOT_FOUND` | Slug flow tidak ada (setelah token webhook valid, atau pada `GET`/`PUT` flow) |
 | 404 | `EXECUTION_NOT_FOUND` | ID execution tidak ada |
+| 404 | `NOT_FOUND` | Rute endpoint HTTP tidak ditemukan (router Fiber) |
+| 405 | `METHOD_NOT_ALLOWED` | Metode HTTP tidak diizinkan untuk rute yang diminta (router Fiber) |
 | 409 | `FLOW_SLUG_CONFLICT` | `POST` flow dengan slug yang sudah ada |
 | 409 | `EVENT_ID_CONFLICT` | Event ID sama dengan byte body berbeda pada flow yang sama |
 | 409 | `REPLAY_NOT_ALLOWED` | Execution sumber replay belum berstatus `dead_letter` |
@@ -30,7 +32,7 @@ Referensi ini mendokumentasikan katalog kode error HTTP, urutan validasi webhook
 | 422 | `INVALID_FLOW` | YAML valid tetapi melanggar DSL, atau slug di body berbeda dari URL pada `PUT` |
 | 429 | `FLOW_CAPACITY_EXCEEDED` | Kuota execution aktif flow tercapai. Respons memuat `Retry-After: 5` |
 | 500 | `INTERNAL_ERROR` | Kesalahan server yang tidak terduga |
-| 503 | `INTERNAL_ERROR` | Hanya pada `GET /healthz` saat database tidak dapat dijangkau |
+| 503 | `INTERNAL_ERROR` | Hanya pada `GET /healthz` saat database tidak dapat dijangkau, migrasi belum terpasang, atau status `schema_migrations` dirty |
 
 Ambang global antrean dan `503 SYSTEM_BACKPRESSURE` ditunda ke [backlog pasca-MVP](../post-mvp.md).
 

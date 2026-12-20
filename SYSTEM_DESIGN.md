@@ -18,7 +18,7 @@ MVP menyelesaikan satu kasus nyata: **webhook diterima -> JSON divalidasi -> fie
 |---|---|---|
 | Backend | Go 1.23+ dan Fiber v2 | HTTP API sederhana; framework hanya digunakan di controller |
 | Database | MySQL 8.4 LTS (InnoDB) | Menyimpan flow, execution, dan background jobs |
-| DB access | `database/sql` + `go-sql-driver/mysql` | Query eksplisit, mudah diuji; `sqlc` opsional |
+| DB access | `database/sql` + `go-sql-driver/mysql` | Query eksplisit, mudah diuji |
 | Migration | golang-migrate v4 (`alurjet migrate` + `go:embed`) | Schema terversi dalam satu image yang sama dengan API/worker |
 | Jobs | Polling MySQL (`FOR UPDATE SKIP LOCKED`) | Tidak membutuhkan Redis/NATS sejak awal |
 | Config | YAML (`gopkg.in/yaml.v3`, `KnownFields(true)`) | Mudah dibaca dan dibagikan pengguna |
@@ -62,30 +62,36 @@ Gunakan **dependency injection manual** di startup; tidak perlu DI framework ata
 - Compose mengatur `stop_grace_period: 30s` (lebih panjang dari `ALURJET_SHUTDOWN_TIMEOUT` default 25 detik), `mem_limit`/`cpus` untuk benchmark reproducible, serta rotasi log kontainer (`max-size`). Variabel rahasia mendukung pola `*_FILE` untuk Docker secrets.
 - Jalur normal dari root adalah `docker compose up --build -d`. Jalankan ulang dengan volume yang sama untuk menguji no-op. Jalankan skenario bootstrap dan migrasi gagal pada project Compose serta volume test terisolasi.
 
-### Struktur direktori target
+### Struktur direktori
 
 ```text
 cmd/alurjet/main.go       # subcommand: api, worker, migrate, healthcheck
 cmd/mockapi/main.go       # mock receiver untuk demo dan tes
 internal/
-  config/
+  config/                 # loader & validator env (+ dukungan *_FILE)
   domain/                 # model, error, repository interfaces
   controllers/            # Fiber handlers, middleware, DTO
   usecases/               # business logic
-  repositories/mysql/     # SQL dan transaksi
-  engine/                 # parser, validation, transform, runner
-  connectors/http/        # outbound HTTP client
-  worker/                 # poll, claim, retry, recovery
-migrations/
+  repositories/mysql/     # SQL, migrator, dan transaksi
+  engine/                 # parser YAML strict, validation, transform, runner
+  connectors/http/        # outbound HTTP client & SSRF CIDR guard
+  metrics/                # Prometheus registry & /metrics + /healthz handler
+  worker/                 # poll adaptif, claim, retry, recovery, retensi
+migrations/               # SQL migrasi tertanam via go:embed
+benchmarks/               # skrip beban k6 (webhook_ingest.js)
+scripts/                  # init-env.sh, demo.sh, dan docscheck
 docs/
-  openapi.yaml           # Kontrak OpenAPI tunggal
-  examples/              # Fixture YAML dan JSON
-tests/integration/
-README.md
+  openapi.yaml            # Kontrak OpenAPI tunggal (v0.1.0)
+  examples/               # Fixture YAML dan JSON
+tests/integration/        # tes integrasi MySQL 8.4 (-tags=integration)
+README.md                 # README Inggris
+README.id.md              # README Indonesia
 AGENTS.md
 SYSTEM_DESIGN.md
 ROADMAP.md
 CONTRIBUTING.md
+SECURITY.md
+LICENSE
 .env.example
 Dockerfile
 docker-compose.yml
@@ -176,8 +182,8 @@ Pertahankan token angka asli dan gunakan urutan key deterministik. Jika body fin
 
 ### Operasi proses
 
-- **Health & Metrics:** `GET /healthz` pada API dan `ALURJET_METRICS_ADDR` (default `:9090`, listen `0.0.0.0` di kontainer, dipublikasikan ke `127.0.0.1` di Compose) memeriksa DB (`PingContext`, timeout 1 detik) dan mengembalikan `200 {"status":"ok"}` atau `503 INTERNAL_ERROR` ([ADR-009](docs/ai/decisions.md)). Subcommand `alurjet healthcheck` dipakai oleh Docker Compose healthcheck pada image non-root tanpa shell. Endpoint `/metrics` mengekspos metrik Prometheus tanpa label `slug`: `alurjet_executions{status}` (dengan `retry_scheduled` sebagai status turunan), `alurjet_oldest_ready_age_seconds`, `alurjet_attempts_total{outcome}`, `alurjet_attempt_duration_seconds`, `alurjet_ingest_total{result}`, dan `alurjet_lease_recoveries_total`. Worker memperbarui gauge antrean secara berkala (setiap 10 detik).
-- **Retensi data:** Worker menjalankan pembersihan bertahap untuk execution berstatus terminal (`succeeded`, `dead_letter`) yang `updated_at`-nya lebih tua dari `ALURJET_RETENTION_DAYS` (default `14`; `0` menonaktifkan). Execution `pending` dan `running` tidak pernah dihapus. Karena `execution_attempts` memakai `ON DELETE CASCADE` dan `replayed_from_id` memakai `ON DELETE SET NULL`, riwayat attempt ikut bersih dan lineage parent yang sudah terhapus menjadi `null`.
+- **Health & Metrics:** `GET /healthz` pada API dan `ALURJET_METRICS_ADDR` (default `:9090`, listen `0.0.0.0` di kontainer; dipublikasikan ke `127.0.0.1:9090` untuk API dan `127.0.0.1:9091` untuk worker di Compose) memeriksa DB (`PingContext` + status `schema_migrations` terpasang dan tidak dirty, timeout 1 detik) serta mengembalikan `200 {"status":"ok"}` atau `503 INTERNAL_ERROR` ([ADR-009](docs/ai/decisions.md)). Subcommand `alurjet healthcheck` dipakai oleh Docker Compose healthcheck pada image non-root tanpa shell. Endpoint `/metrics` mengekspos metrik Prometheus tanpa label `slug`: `alurjet_executions{status}` (dengan `retry_scheduled` sebagai status turunan), `alurjet_oldest_ready_age_seconds`, `alurjet_attempts_total{outcome}`, `alurjet_attempt_duration_seconds`, `alurjet_ingest_total{result}`, dan `alurjet_lease_recoveries_total`. Worker memperbarui gauge antrean saat startup dan secara berkala setiap `10s`.
+- **Retensi data:** Worker menjalankan pembersihan bertahap saat startup dan setiap `1h` (batch `500`, maks `100` batch per siklus) untuk execution berstatus terminal (`succeeded`, `dead_letter`) yang `updated_at`-nya lebih tua dari `ALURJET_RETENTION_DAYS` (default `14`; `0` menonaktifkan) memakai `DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ? DAY)`. Execution `pending` dan `running` tidak pernah dihapus. Karena `execution_attempts` memakai `ON DELETE CASCADE` dan `replayed_from_id` memakai `ON DELETE SET NULL`, riwayat attempt ikut bersih dan lineage parent yang sudah terhapus menjadi `null`.
 - **Graceful shutdown:** saat SIGTERM atau SIGINT, API berhenti menerima koneksi dan menunggu request berjalan. Worker berhenti mengambil claim baru dan menunggu attempt aktif sampai `ALURJET_SHUTDOWN_TIMEOUT` (awal `25s`, dengan `stop_grace_period: 30s` di Compose). Attempt yang belum selesai dipulihkan oleh recovery lease.
 - **Multi-instance:** beberapa replika API dan worker didukung karena claim memakai `SKIP LOCKED`. Admin key, peta token webhook, dan variabel `ALURJET_FLOW_*` dibaca saat startup (mendukung `*_FILE`), jadi perubahan memerlukan restart proses.
 - **Konkurensi worker:** `ALURJET_WORKER_CONCURRENCY` (awal 4) menentukan jumlah attempt paralel per proses. Recovery berjalan setiap `ALURJET_WORKER_RECOVERY_INTERVAL` (awal 15 detik) dengan batch `ALURJET_WORKER_RECOVERY_BATCH` (awal 50).
@@ -255,7 +261,7 @@ spec:
 
 Spesifikasi detail: [docs/guides/flow-configuration.md](docs/guides/flow-configuration.md).
 
-## 7. REST API (target kontrak)
+## 7. REST API (kontrak v0.1.0)
 
 | Method | Path | Fungsi |
 |---|---|---|
@@ -284,7 +290,7 @@ Lihat [referensi API](docs/reference/api.md) untuk kontrak dan contoh request, s
 - Gunakan perbandingan token yang aman terhadap timing pada binding slug yang tepat; batasi body size, timeout, jumlah step, dan concurrency worker.
 - Saat create/update, izinkan URL absolut dengan origin yang cocok persis dengan `ALURJET_ALLOWED_ORIGINS` (comma-separated, trim spasi, tanpa path/trailing slash, normalisasi lowercase scheme/host dan port default `http:80`/`https:443`). Tolak userinfo dan fragmen. Gunakan HTTPS untuk target biasa. Ulangi pengecualian & pengecekan origin dengan kebijakan aktif sebelum dispatch, termasuk untuk retry dan replay snapshot lama.
 - Gunakan resolver/dialer yang memeriksa IP saat koneksi dibuat, menolak alamat yang tidak dapat dirutekan secara publik (termasuk private, loopback, link-local, carrier-grade NAT, multicast, dan alamat khusus/reserved; normalisasi IPv4-mapped IPv6 sebelum klasifikasi), dan membuka koneksi langsung ke IP yang lolos tanpa resolusi kedua. Pertahankan hostname URL asli untuk HTTP Host dan verifikasi TLS. Karena pemeriksaan berjalan pada setiap alamat yang akan dihubungi, alamat terlarang dalam jawaban DNS tidak pernah dihubungi. MVP tidak menolak jawaban DNS campuran secara terpisah ([ADR-006](docs/ai/decisions.md)). Nonaktifkan redirect dan penggunaan proxy dari environment pada client outbound.
-- Profil Compose demo boleh mengizinkan origin HTTP dan IP privat hanya untuk satu origin yang tercantum pada `ALURJET_DEV_PRIVATE_ORIGIN` **dan** allowlist ([ADR-009](docs/ai/decisions.md)). Default runtime untuk pengecualian ini kosong. Loopback, link-local, alamat metadata, multicast, dan unspecified tetap ditolak. Port demo API (`8080`), metrik (`9090`), dan mock receiver (`8081`, untuk inspeksi `/_received` pada Quickstart) hanya dipublikasikan ke `127.0.0.1`.
+- Profil Compose demo boleh mengizinkan origin HTTP dan IP privat hanya untuk satu origin yang tercantum pada `ALURJET_DEV_PRIVATE_ORIGIN` **dan** allowlist ([ADR-009](docs/ai/decisions.md)). Default runtime untuk pengecualian ini kosong. Loopback, link-local, alamat metadata, multicast, dan unspecified tetap ditolak. Port demo API (`8080`), metrik API (`9090`), metrik worker (`9091`), dan mock receiver (`8081`, untuk inspeksi `/_received` pada Quickstart) hanya dipublikasikan ke `127.0.0.1`.
 - Logging JSON via `slog`: `event`, `request_id`, `execution_id`, `flow_slug`, `attempt`, `duration_ms`, `error_code`.
 - Jangan mencatat `Authorization`, webhook token, nilai header target, atau payload mentah secara default.
 - Brute-force token: MVP belum memiliki rate limit untuk autentikasi gagal. Pasang rate limit di reverse proxy dan gunakan secret acak minimal 32 karakter (diperiksa saat startup). Webhook belum memakai HMAC atau timestamp, jadi replay request oleh pihak yang memegang token tidak dicegah selain lewat dedup event ID. Rotasi admin key dan token dilakukan lewat restart proses.

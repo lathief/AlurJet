@@ -11,7 +11,7 @@ Kontrak OpenAPI 3.1 tunggal dipelihara di [`docs/openapi.yaml`](../openapi.yaml)
 | Method | Endpoint | Auth | Status sukses |
 |---|---|---|---|
 | GET | `/healthz` | Tidak | 200 |
-| GET | `/metrics` (`ALURJET_METRICS_ADDR`) | Tidak (loopback) | 200 |
+| GET | `/healthz` & `/metrics` (`ALURJET_METRICS_ADDR`) | Tidak (loopback) | 200 |
 | POST | `/api/v1/flows` | Admin | 201 |
 | GET | `/api/v1/flows` | Admin | 200 |
 | GET | `/api/v1/flows/{slug}` | Admin | 200 |
@@ -80,7 +80,7 @@ Webhook baru dapat menerima `429 FLOW_CAPACITY_EXCEEDED` dengan `Retry-After: 5`
 - List: `GET /api/v1/executions?flow={slug}&status={status}&event_id={id}&page=&limit=` mengembalikan `data` array ringkas (`execution_id`, `flow_slug`, `status`, `attempts`, `created_at`, `updated_at`) dan `meta` paginasi.
   - Nilai `status` yang valid: `pending`, `running`, `retry_scheduled` (status turunan untuk `pending` dengan `attempts > 0`, [ADR-007](../ai/decisions.md)), `succeeded`, `dead_letter`. Nilai selain daftar tersebut menghasilkan `400 INVALID_PARAMETER`.
   - Filter `flow` untuk slug yang belum terdaftar mengembalikan `200` dengan `data: []` dan `meta.total: 0` ([ADR-009](../ai/decisions.md)).
-- Detail: `GET /api/v1/executions/{id}` memakai `public_id` (UUID v4). Path `{id}` yang bukan UUID valid menghasilkan `400 INVALID_PARAMETER`; UUID valid yang tidak ditemukan menghasilkan `404 EXECUTION_NOT_FOUND`. Field `data` berisi `execution_id`, `flow_slug`, `status`, `attempts`, `last_error`, `replayed_from_id` (UUID `public_id` parent hasil self-join, atau `null` jika bukan replay atau parent sudah terhapus retensi), `created_at`, `updated_at`, dan `attempt_history`. Setiap entri riwayat memuat `attempt`, `status`, `http_status`, `error_code`, `started_at`, dan `finished_at`. Field tanpa nilai bernilai `null`.
+- Detail: `GET /api/v1/executions/{id}` memakai `public_id` (UUID v4). Path `{id}` yang bukan UUID valid menghasilkan `400 INVALID_PARAMETER`; UUID valid yang tidak ditemukan menghasilkan `404 EXECUTION_NOT_FOUND`. Field `data` berisi `execution_id`, `flow_slug`, `status`, `attempts`, `last_error`, `replayed_from_id` (UUID `public_id` parent hasil self-join, atau `null` jika bukan replay atau parent sudah terhapus retensi), `created_at`, `updated_at`, dan `attempt_history` (diurutkan `attempt_no ASC`). Setiap entri riwayat memuat `attempt`, `status`, `http_status`, `error_code`, `started_at`, dan `finished_at`. Field tanpa nilai bernilai `null`.
 - Jangan kembalikan payload lengkap, hasil transform, nilai header, atau token dalam response list/detail pada MVP. Operator memakai log dan `execution_id` untuk debugging.
 
 Contoh detail:
