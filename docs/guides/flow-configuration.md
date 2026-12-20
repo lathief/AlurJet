@@ -38,7 +38,7 @@ spec:
 |---|---|---|
 | `apiVersion` | Ya | Selalu `alurjet/v1` untuk MVP |
 | `kind` | Ya | Selalu `Flow` |
-| `metadata.name` | Ya | Nama yang ditampilkan |
+| `metadata.name` | Ya | Nama yang ditampilkan (1–255 karakter setelah trim spasi) |
 | `metadata.slug` | Ya | ID unik, 1–64 karakter, pola `^[a-z0-9]+(-[a-z0-9]+)*$`. Tidak dapat diubah setelah dibuat |
 | `spec.trigger.type` | Ya | Hanya `webhook` |
 | `spec.steps` | Ya | Array 1–3 step dengan ID unik dalam **urutan tetap**: maksimal 1 `validate` (opsional) → maksimal 1 `transform` (opsional) → tepat 1 `http` di posisi terakhir ([ADR-009](../ai/decisions.md)) |
@@ -47,7 +47,7 @@ spec:
 
 ## Step yang didukung
 
-**`validate`** (opsional, maksimal 1, hanya di posisi pertama): `required` wajib berisi minimal 1 nama field top-level JSON (`required: []` ditolak `422 INVALID_FLOW`) yang harus ada dan tidak `null`. String kosong, `0`, dan `false` dianggap ada. Jika tidak valid, attempt gagal permanen dengan `VALIDATION_FAILED` dan execution berakhir `dead_letter`. Karena validasi berjalan asinkron di worker ([ADR-009](../ai/decisions.md)), payload yang salah tetap menerima `202` saat ingest. Jika masalah ada pada aturan flow, perbaiki flow lalu replay dengan `use_current_flow=true`; jika masalah ada pada data, kirim event baru dengan `X-Event-ID` baru.
+**`validate`** (opsional, maksimal 1, hanya di posisi pertama): `required` wajib berisi minimal 1 nama field top-level JSON yang unik dan tidak kosong (`required: []` atau nama duplikat ditolak `422 INVALID_FLOW`) yang harus ada dan tidak `null`. String kosong, `0`, dan `false` dianggap ada. Jika tidak valid, attempt gagal permanen dengan `VALIDATION_FAILED` dan execution berakhir `dead_letter`. Karena validasi berjalan asinkron di worker ([ADR-009](../ai/decisions.md)), payload yang salah tetap menerima `202` saat ingest. Jika masalah ada pada aturan flow, perbaiki flow lalu replay dengan `use_current_flow=true`; jika masalah ada pada data, kirim event baru dengan `X-Event-ID` baru.
 
 **`transform`** (opsional, maksimal 1, sebelum `http`): `fields` wajib berisi 1–64 field (`fields: {}` atau >64 field ditolak `422 INVALID_FLOW`). Gunakan path `$.field` atau `$.nested.field` (nama key tidak boleh mengandung `.`). Jika path ditemukan namun nilainya `null`, nilai `null` diteruskan apa adanya. Jika key tidak ditemukan atau segmen perantara bukan objek (`null`, primitif, atau array), step gagal permanen dengan `MAPPING_PATH_NOT_FOUND`. Tidak mendukung array, literal konstan, ekspresi, atau JS di v0.1.0. Pemetaan mempertahankan token angka JSON, termasuk integer besar dan desimal (misalnya `9007199254740993`). Ukuran dibatasi oleh body masuk (`ALURJET_MAX_PAYLOAD_BYTES`) dan pemeriksaan body final (`ALURJET_MAX_OUTBOUND_BYTES`).
 
@@ -90,7 +90,7 @@ headers:
 ## Aturan parsing YAML
 
 - Body maksimum `ALURJET_MAX_FLOW_YAML_BYTES` (default 64 KiB). Lebih besar menghasilkan `413 PAYLOAD_TOO_LARGE`.
-- Field yang tidak dikenal ditolak dengan `422 INVALID_FLOW`. Anchor, alias, dan dokumen YAML ganda ditolak.
+- Field yang tidak dikenal, key YAML duplikat, anchor, alias, dan dokumen YAML ganda ditolak dengan `422 INVALID_FLOW`.
 - YAML yang tidak dapat diparse menghasilkan `400 INVALID_YAML`.
 
 ## Batasan yang disengaja
@@ -99,7 +99,7 @@ headers:
 - Hanya webhook trigger dan HTTP POST output.
 - YAML yang bisa diparse tetapi melanggar DSL menghasilkan `422 INVALID_FLOW`. Slug yang sudah terpakai pada create menghasilkan `409 FLOW_SLUG_CONFLICT`.
 - Execution menyimpan definisi terkompilasi saat ingest, termasuk URL teresolusi. Retry dan replay default memakai snapshot itu; replay juga mendukung `?use_current_flow=true` untuk memakai definisi flow terkini ([ADR-008](../ai/decisions.md)). Kebijakan koneksi jaringan yang berlaku tetap diperiksa saat request keluar.
-- Pesan error import flow menunjuk lokasi field bermasalah (mis. `steps[1].fields.amount: ...`) agar mudah diperbaiki.
+- Pesan error import flow menunjuk lokasi field bermasalah (mis. `spec.steps[1].fields.amount: ...`) agar mudah diperbaiki.
 
 Contoh siap salin: [order-to-api.yaml](../examples/order-to-api.yaml).
 

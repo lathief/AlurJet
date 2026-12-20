@@ -40,7 +40,7 @@ docker compose -p alurjet-test -f docker-compose.test.yml down -v
 - `docker-compose.test.yml` menjalankan MySQL 8.4 sekali pakai pada port loopback yang dipetakan acak. Alamatnya dibaca oleh tes dari `ALURJET_TEST_MYSQL_DSN`, yang dicetak oleh `make test-integration`.
 - Tes memakai migrasi aktual dari `migrations/`. Setiap paket tes membuat database sendiri.
 - Hindari `sleep` untuk mengatur urutan. Gunakan barrier dan row lock seperti dijelaskan di [matriks verifikasi](../ai/verification.md).
-- `go test -race` memerlukan cgo. Jika compiler C tidak tersedia, jalankan lewat kontainer: `docker run --rm -v "$PWD":/src -w /src golang:1.23 go test -race ./... -count=1`.
+- `go test -race` memerlukan cgo. Jika compiler C tidak tersedia, jalankan lewat kontainer: `docker run --rm -v "$PWD":/src -w /src golang:1.23.1 go test -race ./... -count=1`.
 
 ## Windows
 
@@ -63,6 +63,6 @@ Aturan lengkap ada di [AGENTS.md](../../AGENTS.md). Ringkasnya:
 
 - **Graceful shutdown:** SIGTERM menghentikan polling baru, menunggu attempt aktif sampai `ALURJET_SHUTDOWN_TIMEOUT`, lalu keluar. Attempt yang tidak selesai dipulihkan oleh recovery lease.
 - **Multi-instance:** beberapa API dan worker aman dijalankan bersamaan karena claim memakai `SKIP LOCKED`. Admin key, token webhook, dan variabel `ALURJET_FLOW_*` dibaca saat startup, jadi perubahan memerlukan restart. API dan worker harus menerima nilai `ALURJET_FLOW_*` yang sama.
-- **Health & metrics:** `GET /healthz` dan `GET /metrics` tersedia pada API maupun worker melalui `ALURJET_METRICS_ADDR` (default `:9090`, dipublikasikan ke `127.0.0.1` di Compose), dan Compose memakai `alurjet healthcheck` untuk kedua service ([ADR-009](../ai/decisions.md)).
+- **Health & metrics:** `GET /healthz` dan `GET /metrics` tersedia pada API maupun worker melalui `ALURJET_METRICS_ADDR` (default `:9090` di kontainer; dipublikasikan ke `127.0.0.1:9090` untuk API dan `127.0.0.1:9091` untuk worker di Compose), dan Compose memakai `alurjet healthcheck` untuk kedua service ([ADR-009](../ai/decisions.md)).
 
 [Kembali ke indeks dokumentasi](../README.md)

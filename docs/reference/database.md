@@ -5,7 +5,7 @@
 ## Aturan umum
 
 - Engine InnoDB, MySQL 8.4 LTS, charset tabel `utf8mb4`.
-- Driver aplikasi wajib memakai parameter DSN `parseTime=true&loc=UTC&transaction_isolation=%27READ-COMMITTED%27`. Atur `MaxOpenConns` (`ALURJET_MYSQL_MAX_OPEN_CONNS`, default 20), `MaxIdleConns` (mis. sama atau setengahnya), dan `ConnMaxLifetime` (mis. `5m`) untuk mencegah koneksi stale setelah `wait_timeout` MySQL.
+- Driver aplikasi memakai parameter DSN `parseTime=true&loc=UTC&transaction_isolation=%27READ-COMMITTED%27`. Pool diatur di `internal/repositories/mysql/db.go`: `MaxOpenConns` (`ALURJET_MYSQL_MAX_OPEN_CONNS`, default `20`), `MaxIdleConns = max(MaxOpenConns / 2, 1)`, dan `ConnMaxLifetime = 5m` untuk mencegah koneksi stale setelah `wait_timeout` MySQL.
 - Waktu memakai `DATETIME(3)` dalam UTC. Nilai waktu keputusan diambil dari `UTC_TIMESTAMP(3)` MySQL, bukan jam aplikasi. Kolom `updated_at` tidak memakai `ON UPDATE`, sehingga **aplikasi wajib mengisi `updated_at = UTC_TIMESTAMP(3)` pada setiap `UPDATE`**.
 - Kolom kunci yang dibandingkan case-sensitive (`slug`, `public_id`, `event_id`, `replay_request_key`, `lease_token`, `outbound_idempotency_key`) memakai `CHARACTER SET ascii COLLATE ascii_bin`. Collation biner membuat `Order-1` dan `order-1` dianggap berbeda.
 - `flows.id` dan `executions.id` bertipe `BIGINT UNSIGNED` auto-increment untuk menjaga clustered index tetap urut dan indeks sekunder ringkas. `executions.public_id` adalah UUID v4 `CHAR(36)` huruf kecil unik yang terekspos sebagai `execution_id` pada API ([ADR-007](../ai/decisions.md)).
@@ -152,15 +152,15 @@ JOIN flows f ON f.id = e.flow_id
 LEFT JOIN executions p ON p.id = e.replayed_from_id
 WHERE e.public_id = ?;
 
--- Retensi batch (hapus terminal lebih tua dari ALURJET_RETENTION_DAYS)
+-- Retensi batch (hapus terminal lebih tua dari ALURJET_RETENTION_DAYS memakai waktu MySQL)
 DELETE FROM executions
-WHERE status IN ('succeeded','dead_letter')
-  AND updated_at < ?
+WHERE status IN ('succeeded', 'dead_letter')
+  AND updated_at < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL ? DAY)
 ORDER BY updated_at, id
-LIMIT 500;
+LIMIT ?;
 ```
 
-Setelah recovery memilih kandidat, periksa ulang status, token, dan `lease_until <= db_now` dengan waktu MySQL baru, seperti dijelaskan di desain. Verifikasi `EXPLAIN` query claim di Task 8 untuk memastikan indeks `ix_exec_ready` dipakai tanpa filesort.
+Setelah recovery memilih kandidat, periksa ulang status, token, dan `lease_until <= db_now` dengan waktu MySQL baru, seperti dijelaskan di desain. Rencana eksekusi `EXPLAIN` query claim telah diverifikasi oleh `TestM2Worker_ClaimExplainUsesIndexWithoutFilesort` agar memakai indeks `ix_exec_ready` tanpa filesort.
 
 ## Pertumbuhan data dan retensi
 
